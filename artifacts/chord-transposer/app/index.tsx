@@ -28,6 +28,7 @@ import {
   TransposeIcon,
   TunerIcon,
 } from "@/components/AppIcons";
+import { useColors } from "@/hooks/useColors";
 import { useThemePreference } from "@/hooks/useTheme";
 
 const HERO = require("../assets/images/fretmaster-hero.png");
@@ -173,6 +174,26 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { preference, setPreference } = useThemePreference();
+  const { scheme } = useColors();
+  const isDark = scheme === "dark";
+
+  const themed = {
+    bgGradient: isDark
+      ? (["#0c0414", "#070510", "#02010a"] as const)
+      : (["#f5f1ff", "#fefcff", "#ffffff"] as const),
+    cardBg: isDark ? "rgba(13, 10, 22, 0.96)" : "#ffffff",
+    cardBorderMid: isDark ? "rgba(255,255,255,0.06)" : "rgba(15, 12, 30, 0.04)",
+    title: isDark ? "#f4f3fa" : "#1a1330",
+    subtitle: isDark ? "rgba(229, 227, 238, 0.62)" : "#615b78",
+    iconBtnBg: isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(15, 12, 30, 0.05)",
+    iconBtnBorder: isDark
+      ? "rgba(255, 255, 255, 0.1)"
+      : "rgba(15, 12, 30, 0.08)",
+    iconBtnIcon: isDark ? "#e5e3ee" : "#3a3252",
+    footer: isDark ? "rgba(229, 227, 238, 0.45)" : "rgba(58, 50, 82, 0.55)",
+    heroShadow: isDark ? "#a78bfa" : "#1a1330",
+    heroFrameBg: isDark ? "transparent" : "#0a0510",
+  };
 
   const cycleTheme = () => {
     const next: typeof preference =
@@ -196,11 +217,11 @@ export default function HomeScreen() {
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
   return (
-    <View style={styles.root}>
-      <StatusBar style="light" />
-      {/* Deep ambient backdrop */}
+    <View style={[styles.root, { backgroundColor: themed.bgGradient[1] }]}>
+      <StatusBar style={isDark ? "light" : "dark"} />
+      {/* Ambient backdrop */}
       <LinearGradient
-        colors={["#0c0414", "#070510", "#02010a"]}
+        colors={themed.bgGradient}
         locations={[0, 0.55, 1]}
         style={StyleSheet.absoluteFill}
       />
@@ -223,14 +244,37 @@ export default function HomeScreen() {
             hitSlop={10}
             style={({ pressed }) => [
               styles.iconBtn,
-              { opacity: pressed ? 0.7 : 1 },
+              {
+                opacity: pressed ? 0.7 : 1,
+                backgroundColor: themed.iconBtnBg,
+                borderColor: themed.iconBtnBorder,
+              },
             ]}
           >
-            <Feather name={themeIcon} size={16} color="#e5e3ee" />
+            <Feather name={themeIcon} size={16} color={themed.iconBtnIcon} />
           </Pressable>
         </View>
 
-        <AnimatedHero />
+        {isDark ? (
+          <AnimatedHero />
+        ) : (
+          <View
+            style={{
+              shadowColor: themed.heroShadow,
+              shadowOpacity: 0.22,
+              shadowRadius: 28,
+              shadowOffset: { width: 0, height: 12 },
+              elevation: 12,
+              backgroundColor: themed.heroFrameBg,
+              borderRadius: 28,
+              marginHorizontal: 16,
+              marginTop: 8,
+              overflow: "hidden",
+            }}
+          >
+            <AnimatedHero />
+          </View>
+        )}
 
         <View style={styles.list}>
           {CARDS.map((card) => (
@@ -251,16 +295,16 @@ export default function HomeScreen() {
             >
               <LinearGradient
                 colors={[
-                  card.tint + "66",
-                  "rgba(255,255,255,0.06)",
-                  card.tint + "1a",
+                  card.tint + (isDark ? "66" : "99"),
+                  themed.cardBorderMid,
+                  card.tint + (isDark ? "1a" : "33"),
                 ]}
                 locations={[0, 0.5, 1]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.cardBorder}
               >
-                <View style={styles.card}>
+                <View style={[styles.card, { backgroundColor: themed.cardBg }]}>
                   <LinearGradient
                     colors={card.gradient}
                     start={{ x: 0, y: 0 }}
@@ -286,8 +330,12 @@ export default function HomeScreen() {
                     <card.Icon size={32} color="#ffffff" />
                   </LinearGradient>
                   <View style={styles.cardBody}>
-                    <Text style={styles.cardTitle}>{card.title}</Text>
-                    <Text style={styles.cardSub}>{card.subtitle}</Text>
+                    <Text style={[styles.cardTitle, { color: themed.title }]}>
+                      {card.title}
+                    </Text>
+                    <Text style={[styles.cardSub, { color: themed.subtitle }]}>
+                      {card.subtitle}
+                    </Text>
                   </View>
                   <Feather name="chevron-right" size={26} color={card.tint} />
                 </View>
@@ -297,8 +345,8 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.footerHint}>
-          <Feather name="info" size={12} color="rgba(229, 227, 238, 0.45)" />
-          <Text style={styles.footerHintText}>
+          <Feather name="info" size={12} color={themed.footer} />
+          <Text style={[styles.footerHintText, { color: themed.footer }]}>
             Tuner & vocal pitch features use your microphone.
           </Text>
         </View>
