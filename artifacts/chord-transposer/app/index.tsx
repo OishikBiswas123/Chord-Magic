@@ -290,42 +290,57 @@ export default function HomeScreen() {
                 router.push(card.route);
               }}
               style={({ pressed }) => [
-                styles.card,
+                styles.cardOuter,
                 {
                   transform: [{ scale: pressed ? 0.985 : 1 }],
-                  opacity: pressed ? 0.9 : 1,
+                  opacity: pressed ? 0.92 : 1,
+                  shadowColor: card.tint,
                 },
               ]}
             >
               <LinearGradient
-                colors={card.gradient}
+                colors={[
+                  card.tint + "66",
+                  "rgba(255,255,255,0.06)",
+                  card.tint + "1a",
+                ]}
+                locations={[0, 0.5, 1]}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
-                style={[
-                  styles.iconTile,
-                  {
-                    borderColor: card.tint + "55",
-                    shadowColor: card.tint,
-                  },
-                ]}
+                style={styles.cardBorder}
               >
-                <LinearGradient
-                  colors={[
-                    "rgba(255,255,255,0.28)",
-                    "rgba(255,255,255,0.0)",
-                  ]}
-                  start={{ x: 0.5, y: 0 }}
-                  end={{ x: 0.5, y: 1 }}
-                  style={StyleSheet.absoluteFill}
-                  pointerEvents="none"
-                />
-                <CardIcon card={card} />
+                <View style={styles.card}>
+                  <LinearGradient
+                    colors={card.gradient}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 1 }}
+                    style={[
+                      styles.iconTile,
+                      {
+                        borderColor: card.tint + "66",
+                        shadowColor: card.tint,
+                      },
+                    ]}
+                  >
+                    <LinearGradient
+                      colors={[
+                        "rgba(255,255,255,0.32)",
+                        "rgba(255,255,255,0.0)",
+                      ]}
+                      start={{ x: 0.5, y: 0 }}
+                      end={{ x: 0.5, y: 1 }}
+                      style={StyleSheet.absoluteFill}
+                      pointerEvents="none"
+                    />
+                    <CardIcon card={card} />
+                  </LinearGradient>
+                  <View style={styles.cardBody}>
+                    <Text style={styles.cardTitle}>{card.title}</Text>
+                    <Text style={styles.cardSub}>{card.subtitle}</Text>
+                  </View>
+                  <Feather name="chevron-right" size={26} color={card.tint} />
+                </View>
               </LinearGradient>
-              <View style={styles.cardBody}>
-                <Text style={styles.cardTitle}>{card.title}</Text>
-                <Text style={styles.cardSub}>{card.subtitle}</Text>
-              </View>
-              <Feather name="chevron-right" size={22} color={card.tint} />
             </Pressable>
           ))}
         </View>
@@ -408,31 +423,40 @@ const styles = StyleSheet.create({
   list: {
     marginTop: -4,
     paddingHorizontal: 18,
-    gap: 14,
+    gap: 16,
+  },
+  cardOuter: {
+    borderRadius: 22,
+    shadowOpacity: 0.35,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 6,
+  },
+  cardBorder: {
+    borderRadius: 22,
+    padding: 1.5,
   },
   card: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    borderRadius: 20,
-    backgroundColor: "rgba(14, 11, 24, 0.92)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
+    gap: 16,
+    paddingVertical: 18,
+    paddingHorizontal: 16,
+    borderRadius: 21,
+    backgroundColor: "rgba(13, 10, 22, 0.96)",
   },
   iconTile: {
-    width: 62,
-    height: 62,
+    width: 64,
+    height: 64,
     borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
     overflow: "hidden",
-    shadowOpacity: 0.65,
-    shadowRadius: 18,
+    shadowOpacity: 0.8,
+    shadowRadius: 20,
     shadowOffset: { width: 0, height: 0 },
-    elevation: 10,
+    elevation: 12,
   },
   cardBody: {
     flex: 1,
