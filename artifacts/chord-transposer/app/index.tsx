@@ -11,16 +11,24 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
+  withDelay,
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, {
+  Defs,
+  LinearGradient as SvgLinearGradient,
+  Stop,
+  Text as SvgText,
+} from "react-native-svg";
 
 import {
   HeadstockIcon,
@@ -31,7 +39,9 @@ import {
 import { useColors } from "@/hooks/useColors";
 import { useThemePreference } from "@/hooks/useTheme";
 
-const HERO = require("../assets/images/fretmaster-hero.png");
+const GUITAR = require("../assets/images/guitar-neon.png");
+const CLOUD_PB = require("../assets/images/cloud-pinkblue.png");
+const CLOUD_OP = require("../assets/images/cloud-orangepurple.png");
 
 type IconComp = React.ComponentType<{ size?: number; color?: string }>;
 
@@ -89,15 +99,186 @@ const haptic = () => {
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 };
 
-function AnimatedHero() {
+type CloudProps = {
+  source: number;
+  size: number;
+  startX: number;
+  startY: number;
+  dx: number;
+  dy: number;
+  duration: number;
+  opacity: number;
+  delay: number;
+};
+
+function FloatingCloud({
+  source,
+  size,
+  startX,
+  startY,
+  dx,
+  dy,
+  duration,
+  opacity,
+  delay,
+}: CloudProps) {
+  const tx = useSharedValue(0);
+  const ty = useSharedValue(0);
+
+  useEffect(() => {
+    tx.value = withDelay(
+      delay,
+      withRepeat(
+        withTiming(dx, { duration, easing: Easing.inOut(Easing.sin) }),
+        -1,
+        true,
+      ),
+    );
+    ty.value = withDelay(
+      delay + 400,
+      withRepeat(
+        withTiming(dy, {
+          duration: Math.round(duration * 0.83),
+          easing: Easing.inOut(Easing.sin),
+        }),
+        -1,
+        true,
+      ),
+    );
+  }, []);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: tx.value }, { translateY: ty.value }],
+  }));
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: "absolute",
+          left: startX,
+          top: startY,
+          width: size,
+          height: size,
+          opacity,
+        },
+        animatedStyle,
+      ]}
+    >
+      <Image
+        source={source}
+        style={{ width: "100%", height: "100%" }}
+        contentFit="contain"
+      />
+    </Animated.View>
+  );
+}
+
+function AnimatedClouds({
+  width,
+  height,
+  intensity,
+}: {
+  width: number;
+  height: number;
+  intensity: number;
+}) {
+  const w = width;
+  const h = height;
+  return (
+    <View
+      pointerEvents="none"
+      style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}
+    >
+      <FloatingCloud
+        source={CLOUD_PB}
+        size={Math.max(380, w * 0.95)}
+        startX={-w * 0.25}
+        startY={h * 0.05}
+        dx={70}
+        dy={-40}
+        duration={11000}
+        opacity={0.55 * intensity}
+        delay={0}
+      />
+      <FloatingCloud
+        source={CLOUD_OP}
+        size={Math.max(360, w * 0.9)}
+        startX={w * 0.25}
+        startY={h * 0.32}
+        dx={-60}
+        dy={50}
+        duration={13000}
+        opacity={0.5 * intensity}
+        delay={1200}
+      />
+      <FloatingCloud
+        source={CLOUD_PB}
+        size={Math.max(280, w * 0.7)}
+        startX={w * 0.4}
+        startY={h * 0.6}
+        dx={80}
+        dy={-50}
+        duration={15000}
+        opacity={0.42 * intensity}
+        delay={2400}
+      />
+      <FloatingCloud
+        source={CLOUD_OP}
+        size={Math.max(260, w * 0.65)}
+        startX={-w * 0.15}
+        startY={h * 0.78}
+        dx={-40}
+        dy={-60}
+        duration={12000}
+        opacity={0.4 * intensity}
+        delay={3600}
+      />
+    </View>
+  );
+}
+
+function FretmasterWordmark({ width = 280 }: { width?: number }) {
+  const height = Math.round(width * 0.2);
+  const fontSize = Math.round(width * 0.13);
+  return (
+    <Svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+      <Defs>
+        <SvgLinearGradient id="wm" x1="0" y1="0" x2="1" y2="0">
+          <Stop offset="0" stopColor="#fb923c" />
+          <Stop offset="0.35" stopColor="#ec4899" />
+          <Stop offset="0.7" stopColor="#a855f7" />
+          <Stop offset="1" stopColor="#3b82f6" />
+        </SvgLinearGradient>
+      </Defs>
+      <SvgText
+        x={width / 2}
+        y={height * 0.78}
+        fontSize={fontSize}
+        fontWeight="900"
+        textAnchor="middle"
+        fill="url(#wm)"
+        letterSpacing={2}
+      >
+        FRETMASTER
+      </SvgText>
+    </Svg>
+  );
+}
+
+function AnimatedGuitar() {
+  const { scheme } = useColors();
+  const isDark = scheme === "dark";
+  const taglineColor = isDark
+    ? "rgba(229, 227, 238, 0.78)"
+    : "rgba(58, 50, 82, 0.78)";
   const scale = useSharedValue(1);
   const translateY = useSharedValue(0);
-  const glow = useSharedValue(0.55);
-  const aura = useSharedValue(0.35);
 
   useEffect(() => {
     scale.value = withRepeat(
-      withTiming(1.04, {
+      withTiming(1.025, {
         duration: 5200,
         easing: Easing.inOut(Easing.quad),
       }),
@@ -105,24 +286,8 @@ function AnimatedHero() {
       true,
     );
     translateY.value = withRepeat(
-      withTiming(-6, {
+      withTiming(-4, {
         duration: 4200,
-        easing: Easing.inOut(Easing.sin),
-      }),
-      -1,
-      true,
-    );
-    glow.value = withRepeat(
-      withTiming(0.95, {
-        duration: 2600,
-        easing: Easing.inOut(Easing.sin),
-      }),
-      -1,
-      true,
-    );
-    aura.value = withRepeat(
-      withTiming(0.7, {
-        duration: 3400,
         easing: Easing.inOut(Easing.sin),
       }),
       -1,
@@ -134,38 +299,22 @@ function AnimatedHero() {
     transform: [{ scale: scale.value }, { translateY: translateY.value }],
   }));
 
-  const glowStyle = useAnimatedStyle(() => ({
-    opacity: glow.value,
-  }));
-
-  const auraStyle = useAnimatedStyle(() => ({
-    opacity: aura.value,
-    transform: [{ scale: 1 + (glow.value - 0.55) * 0.15 }],
-  }));
-
   return (
     <View style={styles.heroWrap}>
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.aura, styles.auraPurple, auraStyle]}
-      />
-      <Animated.View
-        pointerEvents="none"
-        style={[styles.aura, styles.auraOrange, glowStyle]}
-      />
-      <Animated.View style={[styles.heroImageWrap, imageStyle]}>
+      <Animated.View style={[styles.guitarWrap, imageStyle]}>
         <Image
-          source={HERO}
-          style={styles.heroImage}
+          source={GUITAR}
+          style={styles.guitarImage}
           contentFit="contain"
           transition={300}
         />
       </Animated.View>
-      <LinearGradient
-        colors={["transparent", "rgba(7, 5, 16, 0.55)", "#070510"]}
-        style={styles.heroFade}
-        pointerEvents="none"
-      />
+      <View style={styles.wordmarkWrap}>
+        <FretmasterWordmark width={260} />
+        <Text style={[styles.tagline, { color: taglineColor }]}>
+          Your Guitar. Your Music. Your Way.
+        </Text>
+      </View>
     </View>
   );
 }
@@ -176,23 +325,24 @@ export default function HomeScreen() {
   const { preference, setPreference } = useThemePreference();
   const { scheme } = useColors();
   const isDark = scheme === "dark";
+  const { width: winW, height: winH } = useWindowDimensions();
 
   const themed = {
     bgGradient: isDark
       ? (["#0c0414", "#070510", "#02010a"] as const)
       : (["#f5f1ff", "#fefcff", "#ffffff"] as const),
-    cardBg: isDark ? "rgba(13, 10, 22, 0.96)" : "#ffffff",
+    cardBg: isDark ? "rgba(13, 10, 22, 0.92)" : "rgba(255, 255, 255, 0.92)",
     cardBorderMid: isDark ? "rgba(255,255,255,0.06)" : "rgba(15, 12, 30, 0.04)",
     title: isDark ? "#f4f3fa" : "#1a1330",
     subtitle: isDark ? "rgba(229, 227, 238, 0.62)" : "#615b78",
-    iconBtnBg: isDark ? "rgba(255, 255, 255, 0.06)" : "rgba(15, 12, 30, 0.05)",
+    iconBtnBg: isDark ? "rgba(255, 255, 255, 0.08)" : "rgba(15, 12, 30, 0.05)",
     iconBtnBorder: isDark
-      ? "rgba(255, 255, 255, 0.1)"
+      ? "rgba(255, 255, 255, 0.12)"
       : "rgba(15, 12, 30, 0.08)",
     iconBtnIcon: isDark ? "#e5e3ee" : "#3a3252",
-    footer: isDark ? "rgba(229, 227, 238, 0.45)" : "rgba(58, 50, 82, 0.55)",
-    heroShadow: isDark ? "#a78bfa" : "#1a1330",
-    heroFrameBg: isDark ? "transparent" : "#0a0510",
+    footer: isDark ? "rgba(229, 227, 238, 0.55)" : "rgba(58, 50, 82, 0.6)",
+    tagline: isDark ? "rgba(229, 227, 238, 0.78)" : "rgba(58, 50, 82, 0.78)",
+    cloudIntensity: isDark ? 1 : 0.5,
   };
 
   const cycleTheme = () => {
@@ -226,6 +376,12 @@ export default function HomeScreen() {
         style={StyleSheet.absoluteFill}
       />
 
+      <AnimatedClouds
+        width={winW}
+        height={winH}
+        intensity={themed.cloudIntensity}
+      />
+
       <ScrollView
         contentContainerStyle={{
           paddingTop: Math.max(insets.top, webTopInset),
@@ -255,26 +411,7 @@ export default function HomeScreen() {
           </Pressable>
         </View>
 
-        {isDark ? (
-          <AnimatedHero />
-        ) : (
-          <View
-            style={{
-              shadowColor: themed.heroShadow,
-              shadowOpacity: 0.22,
-              shadowRadius: 28,
-              shadowOffset: { width: 0, height: 12 },
-              elevation: 12,
-              backgroundColor: themed.heroFrameBg,
-              borderRadius: 28,
-              marginHorizontal: 16,
-              marginTop: 8,
-              overflow: "hidden",
-            }}
-          >
-            <AnimatedHero />
-          </View>
-        )}
+        <AnimatedGuitar />
 
         <View style={styles.list}>
           {CARDS.map((card) => (
@@ -379,43 +516,36 @@ const styles = StyleSheet.create({
   // Hero
   heroWrap: {
     width: "100%",
-    height: 380,
-    alignItems: "center",
-    justifyContent: "center",
-    overflow: "hidden",
-  },
-  heroImageWrap: {
-    width: "100%",
-    height: "100%",
+    paddingTop: 8,
+    paddingBottom: 12,
     alignItems: "center",
     justifyContent: "center",
   },
-  heroImage: {
+  guitarWrap: {
     width: "100%",
+    height: 360,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  guitarImage: {
+    width: "78%",
     height: "100%",
   },
-  aura: {
-    position: "absolute",
-    width: 320,
-    height: 320,
-    borderRadius: 160,
+  wordmarkWrap: {
+    marginTop: -6,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  auraPurple: {
-    backgroundColor: "rgba(139, 92, 246, 0.32)",
-    top: -20,
-    right: -90,
-  },
-  auraOrange: {
-    backgroundColor: "rgba(249, 115, 22, 0.24)",
-    top: 90,
-    left: -110,
-  },
-  heroFade: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 70,
+  tagline: {
+    marginTop: 4,
+    fontSize: 12,
+    letterSpacing: 0.4,
+    color: "rgba(229, 227, 238, 0.78)",
+    fontFamily: Platform.select({
+      ios: "Inter_400Regular",
+      android: "Inter_400Regular",
+      default: "Inter_400Regular",
+    }),
   },
 
   // Cards

@@ -6,3 +6,21 @@ id = "ULWEomxYQfXASb6gSDL77"
 uri = "file://artifacts/chord-transposer/assets/images/fretmaster-hero.png"
 type = "image"
 title = "fretmaster premium hero"
+
+[[generated]]
+id = "6hfA9nFTuaHiXKTImFYbc"
+uri = "file://artifacts/chord-transposer/assets/images/guitar-neon.png"
+type = "image"
+title = "transparent neon guitar"
+
+[[generated]]
+id = "u3m6KebpY61nPsF1xTRiI"
+uri = "file://artifacts/chord-transposer/assets/images/cloud-pinkblue.png"
+type = "image"
+title = "neon pink-blue cloud"
+
+[[generated]]
+id = "75Cpdp3IL0JRHkwiO4HXf"
+uri = "file://artifacts/chord-transposer/assets/images/cloud-orangepurple.png"
+type = "image"
+title = "neon orange-purple cloud"
