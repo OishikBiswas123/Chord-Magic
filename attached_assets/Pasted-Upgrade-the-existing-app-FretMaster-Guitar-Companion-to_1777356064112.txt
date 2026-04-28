@@ -1,0 +1,137 @@
+Upgrade the existing app “FretMaster – Guitar Companion” to make it feel like a polished, production-ready mobile application.
+
+IMPORTANT:
+
+* Do NOT break or modify existing working logic (especially chord transposer)
+* Only enhance UI, UX, and add the features below cleanly
+
+---
+
+### 🏠 HOME SCREEN IMPROVEMENT
+
+* Redesign home screen with modern card layout
+
+* Each card should have:
+
+  * Icon
+  * Title
+  * Short subtitle (1 line)
+
+* Cards:
+
+  1. Guitar Tuner → “Tune your guitar accurately”
+  2. Chord Studio → “Transpose and adjust chords”
+  3. Guitar Learner → “Learn chords visually”
+  4. Know Your Scale → “Find your perfect singing scale”
+
+* Add smooth press animations
+
+* Add subtle shadow and rounded corners
+
+* Ensure spacing is consistent and premium-looking
+
+---
+
+### 🎼 CHORD STUDIO UPGRADES
+
+Add the following features:
+
+1. **Capo Suggestion**
+
+   * After transposing, display:
+     “Suggested Capo: X fret”
+   * Logic:
+
+     * If transpose > 0 → capo = transpose
+     * If transpose < 0 → capo = 12 + transpose
+
+2. **Copy Button**
+
+   * Button to copy transposed chords to clipboard
+   * Show toast: “Copied to clipboard”
+
+3. **Share Button**
+
+   * Allow sharing text using system share (WhatsApp, etc.)
+
+4. **Auto Save Last Session**
+
+   * Save last input and transpose value locally
+   * Restore when user reopens app
+
+---
+
+### 🎓 GUITAR LEARNER IMPROVEMENT
+
+* Display chords in clean grid layout
+* For each chord:
+
+  * Show diagram (simple visual representation)
+  * Play chord sound on tap
+* Add categories:
+
+  * Basic chords
+  * Minor chords
+* Add smooth card interaction
+
+---
+
+### 🎵 GUITAR TUNER IMPROVEMENT
+
+* Improve UI:
+
+  * Add tuning meter (center line + moving indicator)
+  * Show:
+
+    * Detected note (E, A, D, G, B, E)
+    * Status: “Sharp”, “Flat”, “In Tune”
+* Add simple animation for tuning feedback
+* Keep logic simple and stable
+
+---
+
+### 🎤 KNOW YOUR SCALE IMPROVEMENT
+
+* Add better UI flow:
+
+  * Button: “Start Singing”
+  * Show listening animation
+* After detection:
+
+  * Display:
+    “Recommended Transpose: -2”
+* Add button:
+  → “Apply in Chord Studio”
+
+---
+
+### 🎨 GLOBAL UI / UX POLISH
+
+* Use consistent font hierarchy
+* Increase chord font size for readability
+* Add smooth transitions between screens
+* Add loading indicators where needed
+* Ensure all buttons are at least 44px touch size
+* Maintain clean spacing and alignment
+
+---
+
+### ⚡ PERFORMANCE & BEHAVIOR
+
+* Ensure no lag during transpose
+* Prevent crashes
+* Keep everything responsive
+* Optimize for mobile screens
+
+---
+
+### 🎯 FINAL GOAL
+
+The app should feel like a premium, real-world product—not a prototype.
+
+Focus on:
+
+* Smooth experience
+* Clean design
+* Useful features
+* Stability

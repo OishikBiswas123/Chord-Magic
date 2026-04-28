@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/"
+title = "Chord Transposer"
+version = "1.0.0"
+id = "artifacts/chord-transposer"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/" ]
+localPort = 22796
+
+[services.development]
+run = "pnpm --filter @workspace/chord-transposer run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/chord-transposer", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/chord-transposer", "run", "serve" ]
+
+[services.env]
+PORT = "22796"
+BASE_PATH = "/"
