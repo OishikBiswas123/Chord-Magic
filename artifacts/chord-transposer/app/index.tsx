@@ -1,8 +1,10 @@
-import { Feather } from "@expo/vector-icons";
+import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React from "react";
+import React, { useEffect } from "react";
 import {
   Platform,
   Pressable,
@@ -11,131 +13,244 @@ import {
   Text,
   View,
 } from "react-native";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { useColors } from "@/hooks/useColors";
 import { useThemePreference } from "@/hooks/useTheme";
+
+const HERO = require("../assets/images/fretmaster-hero.png");
 
 type Card = {
   title: string;
   subtitle: string;
-  icon: React.ComponentProps<typeof Feather>["name"];
+  iconLib: "feather" | "mci";
+  iconName: string;
   route: "/tuner" | "/chord-studio" | "/learner" | "/scale";
-  bg: string;
-  fg: string;
+  tint: string;
+  glow: string;
 };
+
+const CARDS: Card[] = [
+  {
+    title: "Transpose Your Chords",
+    subtitle: "Change and adjust chords to match your voice.",
+    iconLib: "mci",
+    iconName: "tune-vertical",
+    route: "/chord-studio",
+    tint: "#a78bfa",
+    glow: "rgba(139, 92, 246, 0.45)",
+  },
+  {
+    title: "Find Your Scale",
+    subtitle: "Discover your perfect singing key.",
+    iconLib: "mci",
+    iconName: "speedometer",
+    route: "/scale",
+    tint: "#fb923c",
+    glow: "rgba(249, 115, 22, 0.45)",
+  },
+  {
+    title: "Guitar Tuner",
+    subtitle: "Tune your guitar accurately.",
+    iconLib: "mci",
+    iconName: "sine-wave",
+    route: "/tuner",
+    tint: "#34d399",
+    glow: "rgba(16, 185, 129, 0.45)",
+  },
+  {
+    title: "Learn Chords",
+    subtitle: "Practice and master guitar chords.",
+    iconLib: "mci",
+    iconName: "guitar-acoustic",
+    route: "/learner",
+    tint: "#60a5fa",
+    glow: "rgba(59, 130, 246, 0.45)",
+  },
+];
 
 const haptic = () => {
   if (Platform.OS === "web") return;
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 };
 
+function CardIcon({ card }: { card: Card }) {
+  const size = 28;
+  if (card.iconLib === "feather") {
+    return (
+      <Feather
+        name={card.iconName as React.ComponentProps<typeof Feather>["name"]}
+        size={size}
+        color={card.tint}
+      />
+    );
+  }
+  return (
+    <MaterialCommunityIcons
+      name={
+        card.iconName as React.ComponentProps<
+          typeof MaterialCommunityIcons
+        >["name"]
+      }
+      size={size}
+      color={card.tint}
+    />
+  );
+}
+
+function AnimatedHero() {
+  const scale = useSharedValue(1);
+  const translateY = useSharedValue(0);
+  const glow = useSharedValue(0.55);
+  const aura = useSharedValue(0.35);
+
+  useEffect(() => {
+    scale.value = withRepeat(
+      withTiming(1.04, {
+        duration: 5200,
+        easing: Easing.inOut(Easing.quad),
+      }),
+      -1,
+      true,
+    );
+    translateY.value = withRepeat(
+      withTiming(-6, {
+        duration: 4200,
+        easing: Easing.inOut(Easing.sin),
+      }),
+      -1,
+      true,
+    );
+    glow.value = withRepeat(
+      withTiming(0.95, {
+        duration: 2600,
+        easing: Easing.inOut(Easing.sin),
+      }),
+      -1,
+      true,
+    );
+    aura.value = withRepeat(
+      withTiming(0.7, {
+        duration: 3400,
+        easing: Easing.inOut(Easing.sin),
+      }),
+      -1,
+      true,
+    );
+  }, []);
+
+  const imageStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }, { translateY: translateY.value }],
+  }));
+
+  const glowStyle = useAnimatedStyle(() => ({
+    opacity: glow.value,
+  }));
+
+  const auraStyle = useAnimatedStyle(() => ({
+    opacity: aura.value,
+    transform: [{ scale: 1 + (glow.value - 0.55) * 0.15 }],
+  }));
+
+  return (
+    <View style={styles.heroWrap}>
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.aura, styles.auraPurple, auraStyle]}
+      />
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.aura, styles.auraOrange, glowStyle]}
+      />
+      <Animated.View style={[styles.heroImageWrap, imageStyle]}>
+        <Image
+          source={HERO}
+          style={styles.heroImage}
+          contentFit="cover"
+          contentPosition="top"
+          transition={300}
+        />
+      </Animated.View>
+      <LinearGradient
+        colors={["transparent", "rgba(7, 5, 16, 0.65)", "#070510"]}
+        style={styles.heroFade}
+        pointerEvents="none"
+      />
+    </View>
+  );
+}
+
 export default function HomeScreen() {
-  const colors = useColors();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { preference, setPreference } = useThemePreference();
-
-  const cards: Card[] = [
-    {
-      title: "Transpose Your Chords",
-      subtitle: "Change chords to match your voice",
-      icon: "music",
-      route: "/chord-studio",
-      bg: colors.scheme === "dark" ? "#1e1b4b" : "#eef2ff",
-      fg: colors.scheme === "dark" ? "#c7d2fe" : "#4338ca",
-    },
-    {
-      title: "Find Your Scale",
-      subtitle: "Discover your perfect singing key",
-      icon: "mic",
-      route: "/scale",
-      bg: colors.scheme === "dark" ? "#1c2e1f" : "#ecfdf5",
-      fg: colors.scheme === "dark" ? "#86efac" : "#047857",
-    },
-    {
-      title: "Guitar Tuner",
-      subtitle: "Tune your guitar accurately",
-      icon: "activity",
-      route: "/tuner",
-      bg: colors.scheme === "dark" ? "#1e293b" : "#ecfeff",
-      fg: colors.scheme === "dark" ? "#67e8f9" : "#0e7490",
-    },
-    {
-      title: "Learn Chords",
-      subtitle: "Practice and master guitar chords",
-      icon: "book-open",
-      route: "/learner",
-      bg: colors.scheme === "dark" ? "#3f1d1d" : "#fff1f2",
-      fg: colors.scheme === "dark" ? "#fda4af" : "#be123c",
-    },
-  ];
 
   const cycleTheme = () => {
     const next: typeof preference =
       preference === "system"
         ? "light"
         : preference === "light"
-        ? "dark"
-        : "system";
+          ? "dark"
+          : "system";
     setPreference(next);
     haptic();
   };
 
-  const themeIcon =
+  const themeIcon: React.ComponentProps<typeof Feather>["name"] =
     preference === "light"
       ? "sun"
       : preference === "dark"
-      ? "moon"
-      : ("smartphone" as const);
+        ? "moon"
+        : "smartphone";
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <StatusBar style={colors.scheme === "dark" ? "light" : "dark"} />
+    <View style={styles.root}>
+      <StatusBar style="light" />
+      {/* Deep ambient backdrop */}
+      <LinearGradient
+        colors={["#0c0414", "#070510", "#02010a"]}
+        locations={[0, 0.55, 1]}
+        style={StyleSheet.absoluteFill}
+      />
+
       <ScrollView
         contentContainerStyle={{
-          paddingTop: Math.max(insets.top, webTopInset) + 12,
-          paddingBottom: Math.max(insets.bottom, webBottomInset) + 24,
-          paddingHorizontal: 20,
+          paddingTop: Math.max(insets.top, webTopInset),
+          paddingBottom: Math.max(insets.bottom, webBottomInset) + 28,
         }}
       >
-        <View style={styles.headerRow}>
-          <View>
-            <Text style={[styles.brand, { color: colors.foreground }]}>
-              FretMaster
-            </Text>
-            <Text style={[styles.tag, { color: colors.mutedForeground }]}>
-              Your guitar companion
-            </Text>
-          </View>
+        {/* Floating theme toggle */}
+        <View
+          style={[
+            styles.topBar,
+            { top: Math.max(insets.top, webTopInset) + 8 },
+          ]}
+        >
           <Pressable
             onPress={cycleTheme}
             hitSlop={10}
             style={({ pressed }) => [
               styles.iconBtn,
-              {
-                backgroundColor: colors.secondary,
-                opacity: pressed ? 0.7 : 1,
-              },
+              { opacity: pressed ? 0.7 : 1 },
             ]}
           >
-            <Feather
-              name={themeIcon}
-              size={18}
-              color={colors.secondaryForeground}
-            />
+            <Feather name={themeIcon} size={16} color="#e5e3ee" />
           </Pressable>
         </View>
 
-        <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
-          What's on your mind?
-        </Text>
+        <AnimatedHero />
 
-        <View style={styles.grid}>
-          {cards.map((card) => (
+        <View style={styles.list}>
+          {CARDS.map((card) => (
             <Pressable
               key={card.route}
               onPress={() => {
@@ -145,43 +260,35 @@ export default function HomeScreen() {
               style={({ pressed }) => [
                 styles.card,
                 {
-                  backgroundColor: card.bg,
-                  borderRadius: colors.radius + 4,
-                  transform: [{ scale: pressed ? 0.98 : 1 }],
-                  opacity: pressed ? 0.95 : 1,
-                  borderColor: colors.border,
+                  transform: [{ scale: pressed ? 0.985 : 1 }],
+                  opacity: pressed ? 0.9 : 1,
                 },
               ]}
             >
               <View
                 style={[
-                  styles.cardIcon,
-                  { backgroundColor: card.fg + "22" },
+                  styles.iconTile,
+                  {
+                    backgroundColor: card.tint + "1f",
+                    borderColor: card.tint + "33",
+                    shadowColor: card.tint,
+                  },
                 ]}
               >
-                <Feather name={card.icon} size={22} color={card.fg} />
+                <CardIcon card={card} />
               </View>
-              <Text style={[styles.cardTitle, { color: card.fg }]}>
-                {card.title}
-              </Text>
-              <Text style={[styles.cardSub, { color: card.fg, opacity: 0.7 }]}>
-                {card.subtitle}
-              </Text>
-              <View style={styles.cardArrow}>
-                <Feather name="arrow-up-right" size={16} color={card.fg} />
+              <View style={styles.cardBody}>
+                <Text style={styles.cardTitle}>{card.title}</Text>
+                <Text style={styles.cardSub}>{card.subtitle}</Text>
               </View>
+              <Feather name="chevron-right" size={22} color={card.tint} />
             </Pressable>
           ))}
         </View>
 
         <View style={styles.footerHint}>
-          <Feather name="info" size={13} color={colors.mutedForeground} />
-          <Text
-            style={[
-              styles.footerHintText,
-              { color: colors.mutedForeground },
-            ]}
-          >
+          <Feather name="info" size={12} color="rgba(229, 227, 238, 0.45)" />
+          <Text style={styles.footerHintText}>
             Tuner & vocal pitch features use your microphone.
           </Text>
         </View>
@@ -191,82 +298,124 @@ export default function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  headerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 24,
+  root: {
+    flex: 1,
+    backgroundColor: "#070510",
   },
-  brand: {
-    fontSize: 30,
-    fontWeight: "800",
-    letterSpacing: -0.5,
-  },
-  tag: {
-    fontSize: 13,
-    marginTop: 2,
-    fontWeight: "500",
+  topBar: {
+    position: "absolute",
+    right: 16,
+    zIndex: 5,
   },
   iconBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(255, 255, 255, 0.06)",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(255, 255, 255, 0.1)",
+  },
+
+  // Hero
+  heroWrap: {
+    width: "100%",
+    aspectRatio: 1.45,
+    maxHeight: 360,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  heroImageWrap: {
+    width: "108%",
+    height: "108%",
     alignItems: "center",
     justifyContent: "center",
   },
-  sectionLabel: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 1,
-    textTransform: "uppercase",
-    marginBottom: 14,
+  heroImage: {
+    width: "100%",
+    height: "100%",
   },
-  grid: {
-    flexDirection: "column",
-    alignItems: "center",
-    gap: 22,
+  aura: {
+    position: "absolute",
+    width: 360,
+    height: 360,
+    borderRadius: 180,
+  },
+  auraPurple: {
+    backgroundColor: "rgba(139, 92, 246, 0.28)",
+    top: -40,
+    right: -60,
+  },
+  auraOrange: {
+    backgroundColor: "rgba(249, 115, 22, 0.22)",
+    top: 60,
+    left: -80,
+  },
+  heroFade: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 90,
+  },
+
+  // Cards
+  list: {
+    marginTop: 4,
+    paddingHorizontal: 18,
+    gap: 14,
   },
   card: {
-    width: "100%",
-    minHeight: 150,
-    padding: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    paddingVertical: 16,
+    paddingHorizontal: 14,
+    borderRadius: 18,
+    backgroundColor: "rgba(20, 16, 32, 0.7)",
     borderWidth: StyleSheet.hairlineWidth,
-    justifyContent: "flex-end",
-    overflow: "hidden",
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 2,
+    borderColor: "rgba(255, 255, 255, 0.07)",
   },
-  cardIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  iconTile: {
+    width: 54,
+    height: 54,
+    borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: "auto",
+    borderWidth: StyleSheet.hairlineWidth,
+    shadowOpacity: 0.35,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  cardBody: {
+    flex: 1,
   },
   cardTitle: {
-    fontSize: 16,
-    fontWeight: "800",
-    marginTop: 12,
+    color: "#f4f3fa",
+    fontSize: 17,
+    fontWeight: "700",
+    fontFamily: Platform.select({
+      ios: "Inter_700Bold",
+      android: "Inter_700Bold",
+      default: "Inter_700Bold",
+    }),
+    letterSpacing: -0.2,
   },
   cardSub: {
-    fontSize: 12,
     marginTop: 4,
-    fontWeight: "500",
-    lineHeight: 16,
-  },
-  cardArrow: {
-    position: "absolute",
-    top: 14,
-    right: 14,
-    opacity: 0.6,
+    color: "rgba(229, 227, 238, 0.62)",
+    fontSize: 13,
+    lineHeight: 17,
+    fontFamily: Platform.select({
+      ios: "Inter_400Regular",
+      android: "Inter_400Regular",
+      default: "Inter_400Regular",
+    }),
   },
   footerHint: {
-    marginTop: 28,
+    marginTop: 26,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
@@ -274,5 +423,6 @@ const styles = StyleSheet.create({
   },
   footerHintText: {
     fontSize: 12,
+    color: "rgba(229, 227, 238, 0.45)",
   },
 });
