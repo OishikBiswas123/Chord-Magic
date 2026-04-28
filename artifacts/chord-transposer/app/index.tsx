@@ -34,44 +34,49 @@ type Card = {
   route: "/tuner" | "/chord-studio" | "/learner" | "/scale";
   tint: string;
   glow: string;
+  gradient: [string, string];
 };
 
 const CARDS: Card[] = [
   {
     title: "Transpose Your Chords",
-    subtitle: "Change and adjust chords to match your voice.",
+    subtitle: "Change and adjust chords to\nmatch your voice.",
     iconLib: "mci",
     iconName: "tune-vertical",
     route: "/chord-studio",
     tint: "#a78bfa",
-    glow: "rgba(139, 92, 246, 0.45)",
+    glow: "rgba(139, 92, 246, 0.55)",
+    gradient: ["#7c3aed", "#3b1e6e"],
   },
   {
     title: "Find Your Scale",
-    subtitle: "Discover your perfect singing key.",
+    subtitle: "Discover your perfect\nsinging key.",
     iconLib: "mci",
     iconName: "speedometer",
     route: "/scale",
     tint: "#fb923c",
-    glow: "rgba(249, 115, 22, 0.45)",
+    glow: "rgba(249, 115, 22, 0.55)",
+    gradient: ["#f97316", "#7c2d12"],
   },
   {
     title: "Guitar Tuner",
-    subtitle: "Tune your guitar accurately.",
+    subtitle: "Tune your guitar\naccurately.",
     iconLib: "mci",
     iconName: "sine-wave",
     route: "/tuner",
     tint: "#34d399",
-    glow: "rgba(16, 185, 129, 0.45)",
+    glow: "rgba(16, 185, 129, 0.55)",
+    gradient: ["#10b981", "#064e3b"],
   },
   {
     title: "Learn Chords",
-    subtitle: "Practice and master guitar chords.",
+    subtitle: "Practice and master\nguitar chords.",
     iconLib: "mci",
     iconName: "guitar-acoustic",
     route: "/learner",
     tint: "#60a5fa",
-    glow: "rgba(59, 130, 246, 0.45)",
+    glow: "rgba(59, 130, 246, 0.55)",
+    gradient: ["#3b82f6", "#1e3a8a"],
   },
 ];
 
@@ -81,13 +86,14 @@ const haptic = () => {
 };
 
 function CardIcon({ card }: { card: Card }) {
-  const size = 28;
+  const size = 30;
+  const color = "#ffffff";
   if (card.iconLib === "feather") {
     return (
       <Feather
         name={card.iconName as React.ComponentProps<typeof Feather>["name"]}
         size={size}
-        color={card.tint}
+        color={color}
       />
     );
   }
@@ -99,7 +105,7 @@ function CardIcon({ card }: { card: Card }) {
         >["name"]
       }
       size={size}
-      color={card.tint}
+      color={color}
     />
   );
 }
@@ -172,13 +178,12 @@ function AnimatedHero() {
         <Image
           source={HERO}
           style={styles.heroImage}
-          contentFit="cover"
-          contentPosition="top"
+          contentFit="contain"
           transition={300}
         />
       </Animated.View>
       <LinearGradient
-        colors={["transparent", "rgba(7, 5, 16, 0.65)", "#070510"]}
+        colors={["transparent", "rgba(7, 5, 16, 0.55)", "#070510"]}
         style={styles.heroFade}
         pointerEvents="none"
       />
@@ -265,18 +270,20 @@ export default function HomeScreen() {
                 },
               ]}
             >
-              <View
+              <LinearGradient
+                colors={card.gradient}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
                 style={[
                   styles.iconTile,
                   {
-                    backgroundColor: card.tint + "1f",
-                    borderColor: card.tint + "33",
+                    borderColor: card.tint + "55",
                     shadowColor: card.tint,
                   },
                 ]}
               >
                 <CardIcon card={card} />
-              </View>
+              </LinearGradient>
               <View style={styles.cardBody}>
                 <Text style={styles.cardTitle}>{card.title}</Text>
                 <Text style={styles.cardSub}>{card.subtitle}</Text>
@@ -321,15 +328,14 @@ const styles = StyleSheet.create({
   // Hero
   heroWrap: {
     width: "100%",
-    aspectRatio: 1.45,
-    maxHeight: 360,
+    height: 380,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
   heroImageWrap: {
-    width: "108%",
-    height: "108%",
+    width: "100%",
+    height: "100%",
     alignItems: "center",
     justifyContent: "center",
   },
@@ -339,31 +345,31 @@ const styles = StyleSheet.create({
   },
   aura: {
     position: "absolute",
-    width: 360,
-    height: 360,
-    borderRadius: 180,
+    width: 320,
+    height: 320,
+    borderRadius: 160,
   },
   auraPurple: {
-    backgroundColor: "rgba(139, 92, 246, 0.28)",
-    top: -40,
-    right: -60,
+    backgroundColor: "rgba(139, 92, 246, 0.32)",
+    top: -20,
+    right: -90,
   },
   auraOrange: {
-    backgroundColor: "rgba(249, 115, 22, 0.22)",
-    top: 60,
-    left: -80,
+    backgroundColor: "rgba(249, 115, 22, 0.24)",
+    top: 90,
+    left: -110,
   },
   heroFade: {
     position: "absolute",
     left: 0,
     right: 0,
     bottom: 0,
-    height: 90,
+    height: 70,
   },
 
   // Cards
   list: {
-    marginTop: 4,
+    marginTop: -4,
     paddingHorizontal: 18,
     gap: 14,
   },
@@ -371,23 +377,24 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
-    paddingVertical: 16,
+    paddingVertical: 14,
     paddingHorizontal: 14,
     borderRadius: 18,
-    backgroundColor: "rgba(20, 16, 32, 0.7)",
+    backgroundColor: "rgba(18, 14, 28, 0.85)",
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(255, 255, 255, 0.07)",
+    borderColor: "rgba(255, 255, 255, 0.08)",
   },
   iconTile: {
-    width: 54,
-    height: 54,
+    width: 58,
+    height: 58,
     borderRadius: 14,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: StyleSheet.hairlineWidth,
-    shadowOpacity: 0.35,
-    shadowRadius: 14,
+    shadowOpacity: 0.55,
+    shadowRadius: 16,
     shadowOffset: { width: 0, height: 0 },
+    elevation: 8,
   },
   cardBody: {
     flex: 1,
