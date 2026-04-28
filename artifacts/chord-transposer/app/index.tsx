@@ -1,4 +1,4 @@
-import { Feather, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -22,18 +22,22 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import {
+  HeadstockIcon,
+  ScaleIcon,
+  TransposeIcon,
+  TunerIcon,
+} from "@/components/AppIcons";
 import { useThemePreference } from "@/hooks/useTheme";
 
 const HERO = require("../assets/images/fretmaster-hero.png");
 
+type IconComp = React.ComponentType<{ size?: number; color?: string }>;
+
 type Card = {
   title: string;
   subtitle: string;
-  iconLib: "feather" | "mci";
-  iconName: string;
-  overlayIconName?: string;
-  overlaySize?: number;
-  overlayOffsetY?: number;
+  Icon: IconComp;
   route: "/tuner" | "/chord-studio" | "/learner" | "/scale";
   tint: string;
   glow: string;
@@ -44,8 +48,7 @@ const CARDS: Card[] = [
   {
     title: "Transpose Your Chords",
     subtitle: "Change and adjust chords to\nmatch your voice.",
-    iconLib: "mci",
-    iconName: "tune-vertical",
+    Icon: TransposeIcon,
     route: "/chord-studio",
     tint: "#c4b5fd",
     glow: "rgba(139, 92, 246, 0.55)",
@@ -54,11 +57,7 @@ const CARDS: Card[] = [
   {
     title: "Find Your Scale",
     subtitle: "Discover your perfect\nsinging key.",
-    iconLib: "mci",
-    iconName: "speedometer",
-    overlayIconName: "music-note-eighth",
-    overlaySize: 14,
-    overlayOffsetY: 4,
+    Icon: ScaleIcon,
     route: "/scale",
     tint: "#fdba74",
     glow: "rgba(249, 115, 22, 0.55)",
@@ -67,8 +66,7 @@ const CARDS: Card[] = [
   {
     title: "Guitar Tuner",
     subtitle: "Tune your guitar\naccurately.",
-    iconLib: "mci",
-    iconName: "sine-wave",
+    Icon: TunerIcon,
     route: "/tuner",
     tint: "#6ee7b7",
     glow: "rgba(16, 185, 129, 0.55)",
@@ -77,8 +75,7 @@ const CARDS: Card[] = [
   {
     title: "Learn Chords",
     subtitle: "Practice and master\nguitar chords.",
-    iconLib: "mci",
-    iconName: "guitar-acoustic",
+    Icon: HeadstockIcon,
     route: "/learner",
     tint: "#93c5fd",
     glow: "rgba(59, 130, 246, 0.55)",
@@ -90,52 +87,6 @@ const haptic = () => {
   if (Platform.OS === "web") return;
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
 };
-
-function CardIcon({ card }: { card: Card }) {
-  const size = 30;
-  const color = "#ffffff";
-  const main =
-    card.iconLib === "feather" ? (
-      <Feather
-        name={card.iconName as React.ComponentProps<typeof Feather>["name"]}
-        size={size}
-        color={color}
-      />
-    ) : (
-      <MaterialCommunityIcons
-        name={
-          card.iconName as React.ComponentProps<
-            typeof MaterialCommunityIcons
-          >["name"]
-        }
-        size={size}
-        color={color}
-      />
-    );
-  if (!card.overlayIconName) return main;
-  return (
-    <View style={{ alignItems: "center", justifyContent: "center" }}>
-      {main}
-      <View
-        style={{
-          position: "absolute",
-          top: "50%",
-          marginTop: (card.overlayOffsetY ?? 0) - (card.overlaySize ?? 14) / 2,
-        }}
-      >
-        <MaterialCommunityIcons
-          name={
-            card.overlayIconName as React.ComponentProps<
-              typeof MaterialCommunityIcons
-            >["name"]
-          }
-          size={card.overlaySize ?? 14}
-          color={color}
-        />
-      </View>
-    </View>
-  );
-}
 
 function AnimatedHero() {
   const scale = useSharedValue(1);
@@ -332,7 +283,7 @@ export default function HomeScreen() {
                       style={StyleSheet.absoluteFill}
                       pointerEvents="none"
                     />
-                    <CardIcon card={card} />
+                    <card.Icon size={32} color="#ffffff" />
                   </LinearGradient>
                   <View style={styles.cardBody}>
                     <Text style={styles.cardTitle}>{card.title}</Text>
