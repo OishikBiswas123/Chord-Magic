@@ -31,6 +31,9 @@ type Card = {
   subtitle: string;
   iconLib: "feather" | "mci";
   iconName: string;
+  overlayIconName?: string;
+  overlaySize?: number;
+  overlayOffsetY?: number;
   route: "/tuner" | "/chord-studio" | "/learner" | "/scale";
   tint: string;
   glow: string;
@@ -44,19 +47,22 @@ const CARDS: Card[] = [
     iconLib: "mci",
     iconName: "tune-vertical",
     route: "/chord-studio",
-    tint: "#a78bfa",
+    tint: "#c4b5fd",
     glow: "rgba(139, 92, 246, 0.55)",
-    gradient: ["#7c3aed", "#3b1e6e"],
+    gradient: ["#8b5cf6", "#4c1d95"],
   },
   {
     title: "Find Your Scale",
     subtitle: "Discover your perfect\nsinging key.",
     iconLib: "mci",
     iconName: "speedometer",
+    overlayIconName: "music-note-eighth",
+    overlaySize: 14,
+    overlayOffsetY: 4,
     route: "/scale",
-    tint: "#fb923c",
+    tint: "#fdba74",
     glow: "rgba(249, 115, 22, 0.55)",
-    gradient: ["#f97316", "#7c2d12"],
+    gradient: ["#fb923c", "#9a3412"],
   },
   {
     title: "Guitar Tuner",
@@ -64,9 +70,9 @@ const CARDS: Card[] = [
     iconLib: "mci",
     iconName: "sine-wave",
     route: "/tuner",
-    tint: "#34d399",
+    tint: "#6ee7b7",
     glow: "rgba(16, 185, 129, 0.55)",
-    gradient: ["#10b981", "#064e3b"],
+    gradient: ["#10b981", "#065f46"],
   },
   {
     title: "Learn Chords",
@@ -74,9 +80,9 @@ const CARDS: Card[] = [
     iconLib: "mci",
     iconName: "guitar-acoustic",
     route: "/learner",
-    tint: "#60a5fa",
+    tint: "#93c5fd",
     glow: "rgba(59, 130, 246, 0.55)",
-    gradient: ["#3b82f6", "#1e3a8a"],
+    gradient: ["#3b82f6", "#1e40af"],
   },
 ];
 
@@ -88,25 +94,46 @@ const haptic = () => {
 function CardIcon({ card }: { card: Card }) {
   const size = 30;
   const color = "#ffffff";
-  if (card.iconLib === "feather") {
-    return (
+  const main =
+    card.iconLib === "feather" ? (
       <Feather
         name={card.iconName as React.ComponentProps<typeof Feather>["name"]}
         size={size}
         color={color}
       />
+    ) : (
+      <MaterialCommunityIcons
+        name={
+          card.iconName as React.ComponentProps<
+            typeof MaterialCommunityIcons
+          >["name"]
+        }
+        size={size}
+        color={color}
+      />
     );
-  }
+  if (!card.overlayIconName) return main;
   return (
-    <MaterialCommunityIcons
-      name={
-        card.iconName as React.ComponentProps<
-          typeof MaterialCommunityIcons
-        >["name"]
-      }
-      size={size}
-      color={color}
-    />
+    <View style={{ alignItems: "center", justifyContent: "center" }}>
+      {main}
+      <View
+        style={{
+          position: "absolute",
+          top: "50%",
+          marginTop: (card.overlayOffsetY ?? 0) - (card.overlaySize ?? 14) / 2,
+        }}
+      >
+        <MaterialCommunityIcons
+          name={
+            card.overlayIconName as React.ComponentProps<
+              typeof MaterialCommunityIcons
+            >["name"]
+          }
+          size={card.overlaySize ?? 14}
+          color={color}
+        />
+      </View>
+    </View>
   );
 }
 
@@ -282,6 +309,16 @@ export default function HomeScreen() {
                   },
                 ]}
               >
+                <LinearGradient
+                  colors={[
+                    "rgba(255,255,255,0.28)",
+                    "rgba(255,255,255,0.0)",
+                  ]}
+                  start={{ x: 0.5, y: 0 }}
+                  end={{ x: 0.5, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                  pointerEvents="none"
+                />
                 <CardIcon card={card} />
               </LinearGradient>
               <View style={styles.cardBody}>
@@ -379,22 +416,23 @@ const styles = StyleSheet.create({
     gap: 14,
     paddingVertical: 14,
     paddingHorizontal: 14,
-    borderRadius: 18,
-    backgroundColor: "rgba(18, 14, 28, 0.85)",
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: "rgba(255, 255, 255, 0.08)",
+    borderRadius: 20,
+    backgroundColor: "rgba(14, 11, 24, 0.92)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.06)",
   },
   iconTile: {
-    width: 58,
-    height: 58,
-    borderRadius: 14,
+    width: 62,
+    height: 62,
+    borderRadius: 16,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: StyleSheet.hairlineWidth,
-    shadowOpacity: 0.55,
-    shadowRadius: 16,
+    borderWidth: 1,
+    overflow: "hidden",
+    shadowOpacity: 0.65,
+    shadowRadius: 18,
     shadowOffset: { width: 0, height: 0 },
-    elevation: 8,
+    elevation: 10,
   },
   cardBody: {
     flex: 1,
