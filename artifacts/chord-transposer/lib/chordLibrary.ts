@@ -124,7 +124,7 @@ export function chordFrequencies(shape: ChordShape): number[] {
 }
 
 export const LEARNER_CHORDS: LearnerChord[] = [
-  // ─────────── BASIC (open major chords) ───────────
+  // ─────────── BASIC (open major chords + slash voicings) ───────────
   {
     name: "C",
     frets: [-1, 3, 2, 0, 1, 0],
@@ -160,8 +160,36 @@ export const LEARNER_CHORDS: LearnerChord[] = [
     description: "Deep, full sound — every string rings out.",
     category: "basic",
   },
+  {
+    name: "F (mini)",
+    frets: [-1, -1, 3, 2, 1, 1],
+    fingers: [0, 0, 3, 2, 1, 1],
+    description: "Compact F. Mute the low strings for a clean grip.",
+    category: "basic",
+  },
+  {
+    name: "C/G",
+    frets: [3, 3, 2, 0, 1, 0],
+    fingers: [3, 4, 2, 0, 1, 0],
+    description: "C with a low G in the bass. Used by Beatles, Coldplay.",
+    category: "basic",
+  },
+  {
+    name: "G/B",
+    frets: [-1, 2, 0, 0, 3, 3],
+    fingers: [0, 1, 0, 0, 3, 4],
+    description: "Inverted G. Walks beautifully between Am and C.",
+    category: "basic",
+  },
+  {
+    name: "D/F#",
+    frets: [2, -1, 0, 2, 3, 2],
+    fingers: [2, 0, 0, 1, 4, 3],
+    description: "Inverted D with low F# bass. Common in country and pop.",
+    category: "basic",
+  },
 
-  // ─────────── MINOR (open) ───────────
+  // ─────────── MINOR (open + barre voicings) ───────────
   {
     name: "Am",
     frets: [-1, 0, 2, 2, 1, 0],
@@ -183,8 +211,69 @@ export const LEARNER_CHORDS: LearnerChord[] = [
     description: "Soft, pensive minor on the top four strings.",
     category: "minor",
   },
+  {
+    name: "Fm",
+    frets: [1, 3, 3, 1, 1, 1],
+    fingers: [1, 3, 4, 1, 1, 1],
+    description: "E-shape minor barre at the 1st fret. Tense and somber.",
+    category: "minor",
+  },
+  {
+    name: "F#m",
+    frets: [2, 4, 4, 2, 2, 2],
+    fingers: [1, 3, 4, 1, 1, 1],
+    description: "E-shape minor barre at the 2nd fret.",
+    category: "minor",
+  },
+  {
+    name: "Gm",
+    frets: [3, 5, 5, 3, 3, 3],
+    fingers: [1, 3, 4, 1, 1, 1],
+    baseFret: 3,
+    description: "E-shape minor barre at the 3rd fret. Brooding and full.",
+    category: "minor",
+  },
+  {
+    name: "G#m",
+    frets: [4, 6, 6, 4, 4, 4],
+    fingers: [1, 3, 4, 1, 1, 1],
+    baseFret: 4,
+    description: "E-shape minor barre at the 4th fret.",
+    category: "minor",
+  },
+  {
+    name: "Bm",
+    frets: [-1, 2, 4, 4, 3, 2],
+    fingers: [0, 1, 3, 4, 2, 1],
+    description: "A-shape minor barre at the 2nd fret. Dark and rich.",
+    category: "minor",
+  },
+  {
+    name: "Cm",
+    frets: [-1, 3, 5, 5, 4, 3],
+    fingers: [0, 1, 3, 4, 2, 1],
+    baseFret: 3,
+    description: "A-shape minor barre at the 3rd fret.",
+    category: "minor",
+  },
+  {
+    name: "C#m",
+    frets: [-1, 4, 6, 6, 5, 4],
+    fingers: [0, 1, 3, 4, 2, 1],
+    baseFret: 4,
+    description: "A-shape minor barre at the 4th fret.",
+    category: "minor",
+  },
+  {
+    name: "Ebm",
+    frets: [-1, 6, 8, 8, 7, 6],
+    fingers: [0, 1, 3, 4, 2, 1],
+    baseFret: 6,
+    description: "A-shape minor barre at the 6th fret.",
+    category: "minor",
+  },
 
-  // ─────────── BARRE (movable shapes) ───────────
+  // ─────────── BARRE (movable major shapes) ───────────
   {
     name: "F",
     frets: [1, 3, 3, 2, 1, 1],
@@ -193,31 +282,10 @@ export const LEARNER_CHORDS: LearnerChord[] = [
     category: "barre",
   },
   {
-    name: "B",
-    frets: [-1, 2, 4, 4, 4, 2],
-    fingers: [0, 1, 2, 3, 4, 1],
-    description: "A-shape barre at the 2nd fret. Bright and powerful.",
-    category: "barre",
-  },
-  {
-    name: "Bb",
-    frets: [-1, 1, 3, 3, 3, 1],
-    fingers: [0, 1, 2, 3, 4, 1],
-    description: "A-shape barre at the 1st fret. Common in jazz and pop.",
-    category: "barre",
-  },
-  {
-    name: "F#m",
-    frets: [2, 4, 4, 2, 2, 2],
-    fingers: [1, 3, 4, 1, 1, 1],
-    description: "E-shape minor barre at the 2nd fret.",
-    category: "barre",
-  },
-  {
-    name: "Bm",
-    frets: [-1, 2, 4, 4, 3, 2],
-    fingers: [0, 1, 3, 4, 2, 1],
-    description: "A-shape minor barre at the 2nd fret. Dark and rich.",
+    name: "F#",
+    frets: [2, 4, 4, 3, 2, 2],
+    fingers: [1, 3, 4, 2, 1, 1],
+    description: "E-shape major barre at the 2nd fret.",
     category: "barre",
   },
   {
@@ -229,11 +297,65 @@ export const LEARNER_CHORDS: LearnerChord[] = [
     category: "barre",
   },
   {
+    name: "Ab",
+    frets: [4, 6, 6, 5, 4, 4],
+    fingers: [1, 3, 4, 2, 1, 1],
+    baseFret: 4,
+    description: "E-shape major barre at the 4th fret.",
+    category: "barre",
+  },
+  {
+    name: "A (barre)",
+    frets: [5, 7, 7, 6, 5, 5],
+    fingers: [1, 3, 4, 2, 1, 1],
+    baseFret: 5,
+    description: "E-shape barre at the 5th fret. Punchy rock voicing.",
+    category: "barre",
+  },
+  {
+    name: "Bb",
+    frets: [-1, 1, 3, 3, 3, 1],
+    fingers: [0, 1, 2, 3, 4, 1],
+    description: "A-shape barre at the 1st fret. Common in jazz and pop.",
+    category: "barre",
+  },
+  {
+    name: "B",
+    frets: [-1, 2, 4, 4, 4, 2],
+    fingers: [0, 1, 2, 3, 4, 1],
+    description: "A-shape barre at the 2nd fret. Bright and powerful.",
+    category: "barre",
+  },
+  {
     name: "C (barre)",
     frets: [-1, 3, 5, 5, 5, 3],
     fingers: [0, 1, 2, 3, 4, 1],
     baseFret: 3,
     description: "A-shape barre at the 3rd fret. Punchy and full.",
+    category: "barre",
+  },
+  {
+    name: "C#",
+    frets: [-1, 4, 6, 6, 6, 4],
+    fingers: [0, 1, 2, 3, 4, 1],
+    baseFret: 4,
+    description: "A-shape major barre at the 4th fret.",
+    category: "barre",
+  },
+  {
+    name: "D (barre)",
+    frets: [-1, 5, 7, 7, 7, 5],
+    fingers: [0, 1, 2, 3, 4, 1],
+    baseFret: 5,
+    description: "A-shape barre at the 5th fret. Big, ringing voicing.",
+    category: "barre",
+  },
+  {
+    name: "Eb",
+    frets: [-1, 6, 8, 8, 8, 6],
+    fingers: [0, 1, 2, 3, 4, 1],
+    baseFret: 6,
+    description: "A-shape major barre at the 6th fret.",
     category: "barre",
   },
 
@@ -274,10 +396,38 @@ export const LEARNER_CHORDS: LearnerChord[] = [
     category: "dominant7",
   },
   {
+    name: "F7",
+    frets: [1, 3, 1, 2, 1, 1],
+    fingers: [1, 3, 1, 2, 1, 1],
+    description: "E7-shape barre at the 1st fret. Bluesy bite.",
+    category: "dominant7",
+  },
+  {
+    name: "F#7",
+    frets: [2, 4, 2, 3, 2, 2],
+    fingers: [1, 3, 1, 2, 1, 1],
+    description: "E7-shape barre at the 2nd fret.",
+    category: "dominant7",
+  },
+  {
     name: "G7",
     frets: [3, 2, 0, 0, 0, 1],
     fingers: [3, 2, 0, 0, 0, 1],
     description: "Country and bluegrass favorite. Pulls toward C.",
+    category: "dominant7",
+  },
+  {
+    name: "Bb7",
+    frets: [-1, 1, 3, 1, 3, 1],
+    fingers: [0, 1, 3, 1, 4, 1],
+    description: "A7-shape barre at the 1st fret. Smoky jazz color.",
+    category: "dominant7",
+  },
+  {
+    name: "Eb7",
+    frets: [-1, -1, 1, 3, 2, 3],
+    fingers: [0, 0, 1, 3, 2, 4],
+    description: "Compact dominant 7th in flat keys.",
     category: "dominant7",
   },
 
@@ -287,6 +437,13 @@ export const LEARNER_CHORDS: LearnerChord[] = [
     frets: [-1, 0, 2, 1, 2, 0],
     fingers: [0, 0, 2, 1, 3, 0],
     description: "Dreamy, jazzy major. Soft and floating.",
+    category: "major7",
+  },
+  {
+    name: "Bmaj7",
+    frets: [-1, 2, 4, 3, 4, 2],
+    fingers: [0, 1, 3, 2, 4, 1],
+    description: "A-shape maj7 barre at the 2nd fret.",
     category: "major7",
   },
   {
@@ -301,6 +458,13 @@ export const LEARNER_CHORDS: LearnerChord[] = [
     frets: [-1, -1, 0, 2, 2, 2],
     fingers: [0, 0, 0, 1, 1, 1],
     description: "Lush and bright. Common in bossa nova.",
+    category: "major7",
+  },
+  {
+    name: "Emaj7",
+    frets: [0, 2, 1, 1, 0, 0],
+    fingers: [0, 3, 1, 2, 0, 0],
+    description: "Lush, romantic E. The maj7 adds gentle longing.",
     category: "major7",
   },
   {
@@ -327,6 +491,21 @@ export const LEARNER_CHORDS: LearnerChord[] = [
     category: "minor7",
   },
   {
+    name: "Bm7",
+    frets: [-1, 2, 4, 2, 3, 2],
+    fingers: [0, 1, 4, 2, 3, 1],
+    description: "Smoky barre voicing. Common in jazz progressions.",
+    category: "minor7",
+  },
+  {
+    name: "Cm7",
+    frets: [-1, 3, 5, 3, 4, 3],
+    fingers: [0, 1, 3, 1, 2, 1],
+    baseFret: 3,
+    description: "A-shape min7 barre at the 3rd fret.",
+    category: "minor7",
+  },
+  {
     name: "Dm7",
     frets: [-1, -1, 0, 2, 1, 1],
     fingers: [0, 0, 0, 2, 1, 1],
@@ -341,10 +520,25 @@ export const LEARNER_CHORDS: LearnerChord[] = [
     category: "minor7",
   },
   {
-    name: "Bm7",
-    frets: [-1, 2, 4, 2, 3, 2],
-    fingers: [0, 1, 4, 2, 3, 1],
-    description: "Smoky barre voicing. Common in jazz progressions.",
+    name: "Fm7",
+    frets: [1, 3, 1, 1, 1, 1],
+    fingers: [1, 3, 1, 1, 1, 1],
+    description: "E-shape min7 barre at the 1st fret.",
+    category: "minor7",
+  },
+  {
+    name: "F#m7",
+    frets: [2, 4, 2, 2, 2, 2],
+    fingers: [1, 3, 1, 1, 1, 1],
+    description: "E-shape min7 barre at the 2nd fret.",
+    category: "minor7",
+  },
+  {
+    name: "Gm7",
+    frets: [3, 5, 3, 3, 3, 3],
+    fingers: [1, 3, 1, 1, 1, 1],
+    baseFret: 3,
+    description: "E-shape min7 barre at the 3rd fret. Smooth and dark.",
     category: "minor7",
   },
 
@@ -361,6 +555,20 @@ export const LEARNER_CHORDS: LearnerChord[] = [
     frets: [-1, 0, 2, 2, 3, 0],
     fingers: [0, 0, 1, 2, 4, 0],
     description: "Builds tension that begs to resolve back to A.",
+    category: "suspended",
+  },
+  {
+    name: "Csus2",
+    frets: [-1, 3, 0, 0, 1, 3],
+    fingers: [0, 3, 0, 0, 1, 4],
+    description: "Open Csus2. Bright and shimmering.",
+    category: "suspended",
+  },
+  {
+    name: "Csus4",
+    frets: [-1, 3, 3, 0, 1, 1],
+    fingers: [0, 2, 3, 0, 1, 1],
+    description: "Tense, climbing C. Wants to release back to C major.",
     category: "suspended",
   },
   {
@@ -384,8 +592,22 @@ export const LEARNER_CHORDS: LearnerChord[] = [
     description: "Just one extra finger from E. Big and open.",
     category: "suspended",
   },
+  {
+    name: "Gsus4",
+    frets: [3, 3, 0, 0, 1, 3],
+    fingers: [2, 3, 0, 0, 1, 4],
+    description: "G with a 4th tugging at the heart.",
+    category: "suspended",
+  },
 
   // ─────────── ADD 9 ───────────
+  {
+    name: "Aadd9",
+    frets: [-1, 0, 2, 4, 2, 0],
+    fingers: [0, 0, 1, 4, 2, 0],
+    description: "A with an extra B on top. Floating and chimey.",
+    category: "add9",
+  },
   {
     name: "Cadd9",
     frets: [-1, 3, 2, 0, 3, 0],
@@ -408,6 +630,13 @@ export const LEARNER_CHORDS: LearnerChord[] = [
     category: "add9",
   },
   {
+    name: "Fadd9",
+    frets: [-1, -1, 3, 2, 1, 3],
+    fingers: [0, 0, 3, 2, 1, 4],
+    description: "F with the 9th singing on top. Soft and pillowy.",
+    category: "add9",
+  },
+  {
     name: "Gadd9",
     frets: [3, 0, 0, 2, 0, 3],
     fingers: [2, 0, 0, 1, 0, 3],
@@ -416,6 +645,13 @@ export const LEARNER_CHORDS: LearnerChord[] = [
   },
 
   // ─────────── AUGMENTED (1 - 3 - #5) ───────────
+  {
+    name: "Aaug",
+    frets: [-1, 0, 3, 2, 2, 1],
+    fingers: [0, 0, 4, 2, 3, 1],
+    description: "Tilted A. The raised 5th creates lift.",
+    category: "augmented",
+  },
   {
     name: "Caug",
     frets: [-1, 3, 2, 1, 1, 0],
@@ -438,6 +674,13 @@ export const LEARNER_CHORDS: LearnerChord[] = [
     category: "augmented",
   },
   {
+    name: "Faug",
+    frets: [-1, -1, 3, 2, 2, 1],
+    fingers: [0, 0, 4, 2, 3, 1],
+    description: "Edgy F. Same shape family as Aaug.",
+    category: "augmented",
+  },
+  {
     name: "Gaug",
     frets: [3, 2, 1, 0, 0, 3],
     fingers: [3, 2, 1, 0, 0, 4],
@@ -451,6 +694,13 @@ export const LEARNER_CHORDS: LearnerChord[] = [
     frets: [-1, 0, 1, 2, 1, -1],
     fingers: [0, 0, 1, 3, 2, 0],
     description: "Tense, unresolved. A favorite in noir film scores.",
+    category: "diminished",
+  },
+  {
+    name: "Bdim",
+    frets: [-1, 2, 3, 4, 3, -1],
+    fingers: [0, 1, 2, 4, 3, 0],
+    description: "B diminished. The vii° of C major.",
     category: "diminished",
   },
   {
@@ -472,6 +722,13 @@ export const LEARNER_CHORDS: LearnerChord[] = [
     frets: [0, 1, 2, 0, 2, 0],
     fingers: [0, 1, 3, 0, 2, 0],
     description: "Open dim7 with a hauntingly thin texture.",
+    category: "diminished",
+  },
+  {
+    name: "F#dim7",
+    frets: [-1, -1, 1, 2, 1, 2],
+    fingers: [0, 0, 1, 2, 1, 3],
+    description: "Slithers between any two chords. Common passing chord.",
     category: "diminished",
   },
 ];
