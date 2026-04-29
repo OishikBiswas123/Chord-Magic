@@ -17,6 +17,7 @@ import { ChordDiagram } from "@/components/ChordDiagram";
 import { useColors } from "@/hooks/useColors";
 import { playFrequencies } from "@/lib/audio";
 import {
+  CATEGORY_META,
   ChordCategory,
   chordFrequencies,
   LEARNER_CHORDS,
@@ -29,12 +30,6 @@ const haptic = () => {
 
 type ViewMode = "browse" | "practice";
 type CategoryFilter = "all" | ChordCategory;
-
-const CATEGORY_FILTERS: { v: CategoryFilter; label: string }[] = [
-  { v: "all", label: "All" },
-  { v: "basic", label: "Basic" },
-  { v: "minor", label: "Minor" },
-];
 
 export default function LearnerScreen() {
   const colors = useColors();
@@ -163,22 +158,25 @@ export default function LearnerScreen() {
         </View>
 
         {mode === "browse" && (
-          <View style={styles.chipRow}>
-            {CATEGORY_FILTERS.map((c) => {
-              const active = filter === c.v;
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.chipRow}
+          >
+            {CATEGORY_META.map((c) => {
+              const active = filter === c.value;
+              const palette = colors.scheme === "dark" ? c.dark : c.light;
               return (
                 <Pressable
-                  key={c.v}
+                  key={c.value}
                   onPress={() => {
                     haptic();
-                    setFilter(c.v);
+                    setFilter(c.value);
                   }}
                   style={({ pressed }) => [
                     styles.chip,
                     {
-                      backgroundColor: active
-                        ? colors.foreground
-                        : colors.secondary,
+                      backgroundColor: active ? palette.fg : palette.bg,
                       borderRadius: 999,
                       opacity: pressed ? 0.8 : 1,
                     },
@@ -188,10 +186,8 @@ export default function LearnerScreen() {
                     style={[
                       styles.chipText,
                       {
-                        color: active
-                          ? colors.background
-                          : colors.secondaryForeground,
-                        fontWeight: active ? "700" : "600",
+                        color: active ? palette.bg : palette.fg,
+                        fontWeight: active ? "800" : "600",
                       },
                     ]}
                   >
@@ -200,7 +196,7 @@ export default function LearnerScreen() {
                 </Pressable>
               );
             })}
-          </View>
+          </ScrollView>
         )}
 
         {mode === "browse" ? (
@@ -225,42 +221,37 @@ export default function LearnerScreen() {
                   <View style={styles.cardHeaderRow}>
                     <Text
                       style={[styles.chordName, { color: colors.foreground }]}
+                      numberOfLines={1}
                     >
                       {chord.name}
                     </Text>
-                    <View
-                      style={[
-                        styles.categoryDot,
-                        {
-                          backgroundColor:
-                            chord.category === "minor"
-                              ? colors.scheme === "dark"
-                                ? "#3f1d1d"
-                                : "#fff1f2"
-                              : colors.scheme === "dark"
-                              ? "#1e293b"
-                              : "#ecfeff",
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.categoryText,
-                          {
-                            color:
-                              chord.category === "minor"
-                                ? colors.scheme === "dark"
-                                  ? "#fda4af"
-                                  : "#be123c"
-                                : colors.scheme === "dark"
-                                ? "#67e8f9"
-                                : "#0e7490",
-                          },
-                        ]}
-                      >
-                        {chord.category === "minor" ? "Minor" : "Basic"}
-                      </Text>
-                    </View>
+                    {(() => {
+                      const meta = CATEGORY_META.find(
+                        (m) => m.value === chord.category,
+                      );
+                      const palette =
+                        colors.scheme === "dark" ? meta?.dark : meta?.light;
+                      return (
+                        <View
+                          style={[
+                            styles.categoryDot,
+                            { backgroundColor: palette?.bg ?? colors.muted },
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.categoryText,
+                              {
+                                color:
+                                  palette?.fg ?? colors.mutedForeground,
+                              },
+                            ]}
+                          >
+                            {meta?.badgeLabel ?? chord.category}
+                          </Text>
+                        </View>
+                      );
+                    })()}
                   </View>
                   <ChordDiagram shape={chord} width={120} height={140} />
                   <Text
