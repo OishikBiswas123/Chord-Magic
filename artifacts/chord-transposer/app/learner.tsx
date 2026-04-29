@@ -39,14 +39,22 @@ export default function LearnerScreen() {
   const [filter, setFilter] = useState<CategoryFilter>("all");
   const [practiceIndex, setPracticeIndex] = useState(0);
   const [lastPlayed, setLastPlayed] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(20);
 
-  const visibleChords = useMemo(
+  const filteredChords = useMemo(
     () =>
       filter === "all"
         ? LEARNER_CHORDS
         : LEARNER_CHORDS.filter((c) => c.category === filter),
     [filter],
   );
+
+  const visibleChords = useMemo(
+    () => filteredChords.slice(0, visibleCount),
+    [filteredChords, visibleCount],
+  );
+
+  const hasMoreChords = visibleCount < filteredChords.length;
 
   const playChord = (name: string, freqs: number[]) => {
     haptic();
@@ -317,6 +325,19 @@ export default function LearnerScreen() {
                   No chords in this category yet.
                 </Text>
               </View>
+            )}
+            {hasMoreChords && mode === "browse" && (
+              <Pressable
+                onPress={() => setVisibleCount((c) => c + 20)}
+                style={[
+                  styles.loadMoreBtn,
+                  { backgroundColor: colors.card, borderColor: colors.border },
+                ]}
+              >
+                <Text style={[styles.loadMoreText, { color: colors.primary }]}>
+                  Load More Chords ({filteredChords.length - visibleCount} remaining)
+                </Text>
+              </Pressable>
             )}
           </View>
         ) : !practiceChord ? (
@@ -675,4 +696,14 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   warnText: { flex: 1, fontSize: 13, lineHeight: 18 },
+  loadMoreBtn: {
+    marginTop: 16,
+    marginBottom: 24,
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: 12,
+    borderWidth: 1,
+    alignItems: "center",
+  },
+  loadMoreText: { fontSize: 14, fontWeight: "600" },
 });
