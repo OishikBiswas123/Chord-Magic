@@ -550,9 +550,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     flexWrap: "wrap",
     gap: 12,
+    alignItems: "stretch",
   },
   card: {
-    width: "48.5%",
+    flexBasis: "48%",
+    flexGrow: 1,
+    maxWidth: "49%",
     padding: 12,
     borderWidth: StyleSheet.hairlineWidth,
     alignItems: "center",
