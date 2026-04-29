@@ -2,7 +2,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Platform,
   Pressable,
@@ -58,16 +58,26 @@ export default function LearnerScreen() {
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
-  const practiceChord = LEARNER_CHORDS[practiceIndex]!;
+  useEffect(() => {
+    setPracticeIndex(0);
+  }, [filter]);
+
+  const safeIndex =
+    visibleChords.length === 0
+      ? 0
+      : Math.min(practiceIndex, visibleChords.length - 1);
+  const practiceChord = visibleChords[safeIndex];
 
   const next = () => {
+    if (visibleChords.length === 0) return;
     haptic();
-    setPracticeIndex((i) => (i + 1) % LEARNER_CHORDS.length);
+    setPracticeIndex((i) => (i + 1) % visibleChords.length);
   };
   const prev = () => {
+    if (visibleChords.length === 0) return;
     haptic();
     setPracticeIndex(
-      (i) => (i - 1 + LEARNER_CHORDS.length) % LEARNER_CHORDS.length,
+      (i) => (i - 1 + visibleChords.length) % visibleChords.length,
     );
   };
 
@@ -157,47 +167,45 @@ export default function LearnerScreen() {
           })}
         </View>
 
-        {mode === "browse" && (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chipRow}
-          >
-            {CATEGORY_META.map((c) => {
-              const active = filter === c.value;
-              const palette = colors.scheme === "dark" ? c.dark : c.light;
-              return (
-                <Pressable
-                  key={c.value}
-                  onPress={() => {
-                    haptic();
-                    setFilter(c.value);
-                  }}
-                  style={({ pressed }) => [
-                    styles.chip,
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}
+        >
+          {CATEGORY_META.map((c) => {
+            const active = filter === c.value;
+            const palette = colors.scheme === "dark" ? c.dark : c.light;
+            return (
+              <Pressable
+                key={c.value}
+                onPress={() => {
+                  haptic();
+                  setFilter(c.value);
+                }}
+                style={({ pressed }) => [
+                  styles.chip,
+                  {
+                    backgroundColor: active ? palette.fg : palette.bg,
+                    borderRadius: 999,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.chipText,
                     {
-                      backgroundColor: active ? palette.fg : palette.bg,
-                      borderRadius: 999,
-                      opacity: pressed ? 0.8 : 1,
+                      color: active ? palette.bg : palette.fg,
+                      fontWeight: active ? "800" : "600",
                     },
                   ]}
                 >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      {
-                        color: active ? palette.bg : palette.fg,
-                        fontWeight: active ? "800" : "600",
-                      },
-                    ]}
-                  >
-                    {c.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        )}
+                  {c.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
 
         {mode === "browse" ? (
           <View style={styles.grid}>
@@ -311,7 +319,7 @@ export default function LearnerScreen() {
               </View>
             )}
           </View>
-        ) : (
+        ) : !practiceChord ? (
           <View
             style={[
               styles.practiceCard,
@@ -324,11 +332,64 @@ export default function LearnerScreen() {
           >
             <Text
               style={[
-                styles.practiceLabel,
+                styles.practiceDesc,
                 { color: colors.mutedForeground },
               ]}
             >
-              {practiceIndex + 1} / {LEARNER_CHORDS.length}
+              No chords in this category yet.
+            </Text>
+          </View>
+        ) : (
+          <View
+            style={[
+              styles.practiceCard,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                borderRadius: colors.radius + 4,
+              },
+            ]}
+          >
+            {(() => {
+              const meta = CATEGORY_META.find(
+                (m) => m.value === practiceChord.category,
+              );
+              const palette =
+                colors.scheme === "dark" ? meta?.dark : meta?.light;
+              return (
+                <View style={styles.practiceTopRow}>
+                  <Text
+                    style={[
+                      styles.practiceLabel,
+                      { color: colors.mutedForeground },
+                    ]}
+                  >
+                    {safeIndex + 1} / {visibleChords.length}
+                  </Text>
+                  {meta && (
+                    <View
+                      style={[
+                        styles.categoryDot,
+                        { backgroundColor: palette?.bg ?? colors.muted },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.categoryText,
+                          { color: palette?.fg ?? colors.mutedForeground },
+                        ]}
+                      >
+                        {meta.badgeLabel}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              );
+            })()}
+            <Text
+              style={[styles.practiceChordName, { color: colors.foreground }]}
+            >
+              {practiceChord.name}
             </Text>
             <ChordDiagram shape={practiceChord} width={200} height={230} />
             <Text
@@ -556,11 +617,22 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     gap: 14,
   },
+  practiceTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    alignSelf: "stretch",
+  },
   practiceLabel: {
     fontSize: 11,
     fontWeight: "700",
     letterSpacing: 1,
     textTransform: "uppercase",
+  },
+  practiceChordName: {
+    fontSize: 38,
+    fontWeight: "900",
+    letterSpacing: -0.5,
   },
   practiceDesc: {
     fontSize: 13,
