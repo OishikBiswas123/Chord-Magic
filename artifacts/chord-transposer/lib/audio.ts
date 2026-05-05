@@ -1,3 +1,4 @@
+import { File } from "expo-file-system";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { PitchDetector } from "pitchy";
@@ -5,6 +6,57 @@ import { PitchDetector } from "pitchy";
 export type PitchInfo = {
   frequency: number | null;
   clarity: number;
+};
+
+type NativePermission = {
+  granted?: boolean;
+};
+
+type NativeAudioSample = {
+  timestamp?: number;
+  channels?: Array<{
+    frames?: number[];
+  }>;
+};
+
+type NativeAudioPlayer = {
+  currentTime: number;
+  isAudioSamplingSupported: boolean;
+  isLoaded: boolean;
+  pause: () => void;
+  play: () => void;
+  playing: boolean;
+  replace: (source: { uri: string } | null) => void;
+  seekTo: (seconds: number) => Promise<void>;
+  setAudioSamplingEnabled?: (enabled: boolean) => void;
+  volume: number;
+  addListener: (
+    eventName: string,
+    listener: (sample: NativeAudioSample) => void,
+  ) => { remove: () => void };
+  remove?: () => void;
+};
+
+type NativeAudioRecorder = {
+  getStatus: () => { isRecording: boolean; url: string | null };
+  pause: () => void;
+  prepareToRecordAsync: (options?: unknown) => Promise<void>;
+  record: (options?: { forDuration?: number }) => void;
+  stop: () => Promise<void>;
+  uri: string | null;
+  remove?: () => void;
+};
+
+type NativeAudioApi = {
+  AudioModule: {
+    AudioRecorder: new (options?: unknown) => NativeAudioRecorder;
+  };
+  createAudioPlayer: (
+    source?: { uri: string } | null,
+    options?: { updateInterval?: number; keepAudioSessionActive?: boolean },
+  ) => NativeAudioPlayer;
+  requestRecordingPermissionsAsync: () => Promise<NativePermission>;
+  setAudioModeAsync: (mode: Record<string, unknown>) => Promise<void>;
 };
 
 const NOTE_NAMES = [
@@ -21,6 +73,43 @@ const NOTE_NAMES = [
   "A#",
   "B",
 ];
+
+const NATIVE_RECORDING_OPTIONS = {
+  extension: ".m4a",
+  sampleRate: 22050,
+  numberOfChannels: 1,
+  bitRate: 96000,
+  isMeteringEnabled: false,
+  android: {
+    extension: ".m4a",
+    outputFormat: "mpeg4",
+    audioEncoder: "aac",
+    sampleRate: 22050,
+    audioSource: "mic",
+  },
+  ios: {
+    extension: ".m4a",
+    sampleRate: 22050,
+    outputFormat: "aac ",
+    audioQuality: 127,
+    linearPCMBitDepth: 16,
+    linearPCMIsBigEndian: false,
+    linearPCMIsFloat: false,
+  },
+  web: {
+    mimeType: "audio/webm",
+    bitsPerSecond: 96000,
+  },
+} as const;
+
+const NATIVE_RECORDING_DURATION_MS = 1600;
+const NATIVE_WINDOW_SIZE = 2048;
+const NATIVE_HOP_SIZE = 512;
+const ASSUMED_SAMPLE_RATE = 44100;
+const AUDIO_SAMPLE_UPDATE = "audioSampleUpdate";
+const PITCH_SMOOTHING_WINDOW = 5;
+
+let nativeAudioApiCache: NativeAudioApi | null | undefined;
 
 export function frequencyToMidi(freq: number): number {
   return Math.round(12 * Math.log2(freq / 440) + 69);
@@ -86,6 +175,77 @@ function createAudioContext(): AudioContext | null {
   return new Ctor();
 }
 
+function getNativeAudioApi(): NativeAudioApi | null {
+  if (Platform.OS === "web") return null;
+  if (nativeAudioApiCache !== undefined) return nativeAudioApiCache;
+  try {
+    nativeAudioApiCache = require("expo-audio") as NativeAudioApi;
+  } catch {
+    nativeAudioApiCache = null;
+  }
+  return nativeAudioApiCache;
+}
+
+function delay(ms: number) {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
+
+function createPlatformRecordingOptions() {
+  const common = {
+    extension: NATIVE_RECORDING_OPTIONS.extension,
+    sampleRate: NATIVE_RECORDING_OPTIONS.sampleRate,
+    numberOfChannels: NATIVE_RECORDING_OPTIONS.numberOfChannels,
+    bitRate: NATIVE_RECORDING_OPTIONS.bitRate,
+    isMeteringEnabled: NATIVE_RECORDING_OPTIONS.isMeteringEnabled,
+  };
+
+  if (Platform.OS === "android") {
+    return { ...common, ...NATIVE_RECORDING_OPTIONS.android };
+  }
+  if (Platform.OS === "ios") {
+    return { ...common, ...NATIVE_RECORDING_OPTIONS.ios };
+  }
+  return { ...common, ...NATIVE_RECORDING_OPTIONS.web };
+}
+
+function median(values: number[]) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[mid]!;
+  return (sorted[mid - 1]! + sorted[mid]!) / 2;
+}
+
+async function waitForPlayerToLoad(player: NativeAudioPlayer, timeoutMs = 2000) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    if (player.isLoaded) return true;
+    await delay(40);
+  }
+  return false;
+}
+
+async function waitForPlaybackToEnd(
+  player: NativeAudioPlayer,
+  timeoutMs = 4000,
+) {
+  const startedAt = Date.now();
+  while (Date.now() - startedAt < timeoutMs) {
+    if (!player.playing && player.currentTime > 0) return;
+    await delay(40);
+  }
+}
+
+async function deleteIfPresent(uri: string | null) {
+  if (!uri) return;
+  try {
+    const file = new File(uri);
+    if (file.exists) file.delete();
+  } catch {}
+}
+
 function useWebMicPitch() {
   const [listening, setListening] = useState(false);
   const [pitch, setPitch] = useState<PitchInfo>({
@@ -127,7 +287,7 @@ function useWebMicPitch() {
   const start = useCallback(async () => {
     if (!supported) {
       setError(
-        "Microphone access isn't available here. Open this in the web preview or a development build.",
+        "Microphone access isn't available here. Open this in the web preview or a native build.",
       );
       return;
     }
@@ -186,22 +346,243 @@ function useWebMicPitch() {
 
 function useNativeMicPitch() {
   const [listening, setListening] = useState(false);
-  const [pitch] = useState<PitchInfo>({
+  const [pitch, setPitch] = useState<PitchInfo>({
     frequency: null,
     clarity: 0,
   });
   const [error, setError] = useState<string | null>(null);
 
-  const start = useCallback(async () => {
-    setListening(false);
-    setError(
-      "Microphone pitch detection is temporarily disabled on native Expo builds to avoid runtime crashes.",
-    );
+  const nativeAudio = getNativeAudioApi();
+  const supported = nativeAudio != null;
+
+  const recorderRef = useRef<NativeAudioRecorder | null>(null);
+  const playerRef = useRef<NativeAudioPlayer | null>(null);
+  const sampleSubscriptionRef = useRef<{ remove: () => void } | null>(null);
+  const activeRef = useRef(false);
+  const sampleBufferRef = useRef<number[]>([]);
+  const detectorRef = useRef(PitchDetector.forFloat32Array(NATIVE_WINDOW_SIZE));
+  const estimatedSampleRateRef = useRef(ASSUMED_SAMPLE_RATE);
+  const lastSampleTimestampRef = useRef<number | null>(null);
+  const recentDetectionsRef = useRef<Array<{ freq: number; clarity: number }>>(
+    [],
+  );
+
+  detectorRef.current.minVolumeDecibels = -40;
+
+  const processFrames = useCallback((sample: NativeAudioSample) => {
+    const frames = sample.channels?.[0]?.frames ?? [];
+    if (!frames.length) return;
+
+    if (
+      typeof sample.timestamp === "number" &&
+      lastSampleTimestampRef.current != null
+    ) {
+      const dt = sample.timestamp - lastSampleTimestampRef.current;
+      if (dt > 0.001) {
+        const inferredRate = frames.length / dt;
+        if (inferredRate >= 8000 && inferredRate <= 96000) {
+          estimatedSampleRateRef.current =
+            estimatedSampleRateRef.current * 0.75 + inferredRate * 0.25;
+        }
+      }
+    }
+    if (typeof sample.timestamp === "number") {
+      lastSampleTimestampRef.current = sample.timestamp;
+    }
+
+    const detector = detectorRef.current;
+    const queue = sampleBufferRef.current;
+    queue.push(...frames);
+
+    while (queue.length >= NATIVE_WINDOW_SIZE) {
+      const slice = queue.slice(0, NATIVE_WINDOW_SIZE);
+      const window = Float32Array.from(slice);
+      const [freq, clar] = detector.findPitch(
+        window,
+        estimatedSampleRateRef.current,
+      );
+      if (clar > 0.85 && freq > 50 && freq < 2000 && Number.isFinite(freq)) {
+        const recent = recentDetectionsRef.current;
+        recent.push({ freq, clarity: clar });
+        if (recent.length > PITCH_SMOOTHING_WINDOW) recent.shift();
+        const smoothedFreq = median(recent.map((item) => item.freq));
+        const smoothedClarity =
+          recent.reduce((sum, item) => sum + item.clarity, 0) / recent.length;
+        if (smoothedFreq != null) {
+          setPitch({ frequency: smoothedFreq, clarity: smoothedClarity });
+        }
+      }
+      queue.splice(0, NATIVE_HOP_SIZE);
+    }
   }, []);
 
-  const stop = useCallback(async () => {
+  const ensurePlayer = useCallback(() => {
+    if (!nativeAudio) return null;
+    if (playerRef.current) return playerRef.current;
+
+    const player = nativeAudio.createAudioPlayer(null, {
+      updateInterval: 50,
+      keepAudioSessionActive: true,
+    });
+    player.volume = 0;
+    if (player.isAudioSamplingSupported) {
+      player.setAudioSamplingEnabled?.(true);
+      sampleSubscriptionRef.current = player.addListener(
+        AUDIO_SAMPLE_UPDATE,
+        (sample) => {
+          if (sample.channels?.[0]?.frames?.length) processFrames(sample);
+        },
+      );
+    }
+    playerRef.current = player;
+    return player;
+  }, [nativeAudio, processFrames]);
+
+  const ensureRecorder = useCallback(() => {
+    if (!nativeAudio) return null;
+    if (recorderRef.current) return recorderRef.current;
+    recorderRef.current = new nativeAudio.AudioModule.AudioRecorder(
+      createPlatformRecordingOptions(),
+    );
+    return recorderRef.current;
+  }, [nativeAudio]);
+
+  const cleanupNativeAudio = useCallback(async () => {
+    activeRef.current = false;
+    const recorder = recorderRef.current;
+    const player = playerRef.current;
+
+    try {
+      if (recorder?.getStatus().isRecording) {
+        await recorder.stop();
+      }
+    } catch {}
+
+    try {
+      player?.pause();
+    } catch {}
+
+    sampleBufferRef.current = [];
+    recentDetectionsRef.current = [];
+    lastSampleTimestampRef.current = null;
+    estimatedSampleRateRef.current = ASSUMED_SAMPLE_RATE;
     setListening(false);
   }, []);
+
+  const runAnalysisCycle = useCallback(async () => {
+    const recorder = ensureRecorder();
+    const player = ensurePlayer();
+    if (!nativeAudio || !recorder || !player) {
+      throw new Error(
+        "Native audio support isn't available in this build.",
+      );
+    }
+    if (!player.isAudioSamplingSupported) {
+      throw new Error("Audio sampling isn't supported on this device.");
+    }
+
+    sampleBufferRef.current = [];
+    recentDetectionsRef.current = [];
+    lastSampleTimestampRef.current = null;
+    estimatedSampleRateRef.current = ASSUMED_SAMPLE_RATE;
+    const options = createPlatformRecordingOptions();
+    let recordingUri: string | null = null;
+
+    try {
+      await recorder.prepareToRecordAsync(options);
+      recorder.record({ forDuration: NATIVE_RECORDING_DURATION_MS / 1000 });
+      await delay(NATIVE_RECORDING_DURATION_MS + 250);
+      if (recorder.getStatus().isRecording) {
+        await recorder.stop();
+      }
+
+      recordingUri = recorder.uri ?? recorder.getStatus().url;
+      if (!recordingUri) {
+        throw new Error("Recorded audio file was not created.");
+      }
+
+      player.pause();
+      player.replace({ uri: recordingUri });
+      player.volume = 0;
+
+      const loaded = await waitForPlayerToLoad(player);
+      if (!loaded) {
+        throw new Error("Recorded audio could not be loaded for analysis.");
+      }
+
+      await player.seekTo(0);
+      player.play();
+      await waitForPlaybackToEnd(
+        player,
+        NATIVE_RECORDING_DURATION_MS + 2500,
+      );
+      player.pause();
+    } finally {
+      await deleteIfPresent(recordingUri);
+    }
+  }, [ensurePlayer, ensureRecorder, nativeAudio]);
+
+  const start = useCallback(async () => {
+    if (activeRef.current) return;
+    if (!nativeAudio) {
+      setError(
+        "Live pitch detection isn't available in this build. Try a build that includes the native audio module.",
+      );
+      return;
+    }
+
+    try {
+      setError(null);
+      const permission = await nativeAudio.requestRecordingPermissionsAsync();
+      if (!permission.granted) {
+        setError("Microphone permission is required for live pitch detection.");
+        return;
+      }
+
+      await nativeAudio.setAudioModeAsync({
+        allowsRecording: true,
+        allowsBackgroundRecording: false,
+        interruptionMode: "mixWithOthers",
+        interruptionModeAndroid: "duckOthers",
+        playsInSilentMode: true,
+        shouldPlayInBackground: false,
+        shouldRouteThroughEarpiece: false,
+      });
+
+      const player = ensurePlayer();
+      if (!player?.isAudioSamplingSupported) {
+        setError("Audio sampling isn't supported on this device.");
+        return;
+      }
+
+      activeRef.current = true;
+      setListening(true);
+
+      while (activeRef.current) {
+        await runAnalysisCycle();
+      }
+    } catch (e) {
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message || "Could not start live pitch detection.");
+      await cleanupNativeAudio();
+    }
+  }, [cleanupNativeAudio, ensurePlayer, nativeAudio, runAnalysisCycle]);
+
+  const stop = useCallback(async () => {
+    await cleanupNativeAudio();
+  }, [cleanupNativeAudio]);
+
+  useEffect(() => {
+    return () => {
+      cleanupNativeAudio().catch(() => {});
+      sampleSubscriptionRef.current?.remove();
+      sampleSubscriptionRef.current = null;
+      playerRef.current?.remove?.();
+      recorderRef.current?.remove?.();
+      playerRef.current = null;
+      recorderRef.current = null;
+    };
+  }, [cleanupNativeAudio]);
 
   return {
     pitch,
@@ -209,7 +590,7 @@ function useNativeMicPitch() {
     start,
     stop,
     error,
-    supported: false,
+    supported,
   };
 }
 

@@ -17,13 +17,32 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useColors } from "@/hooks/useColors";
 import {
+  centsOff,
   frequencyToMidi,
   midiToNoteName,
   useMicPitch,
 } from "@/lib/audio";
 
-const REFERENCE_MIDI = 60; // C4 — neutral baseline for transpose suggestion
-const SAMPLE_LIMIT = 5500; // ms to listen by default
+const REFERENCE_MIDI = 60; // C4 neutral baseline for transpose suggestion
+const SAMPLE_LIMIT = 7000; // ms to listen by default
+const MIN_SAMPLE_COUNT = 2;
+const GUIDE_STEPS = [
+  {
+    icon: "mic" as const,
+    title: "Sing one relaxed note",
+    copy: "Use a comfortable hum or open vowel instead of pushing for a high note.",
+  },
+  {
+    icon: "activity" as const,
+    title: "Hold it steady",
+    copy: "The app listens for a few seconds and ignores unstable pitch spikes.",
+  },
+  {
+    icon: "sliders" as const,
+    title: "Apply the transpose",
+    copy: "Send the result to Chord Studio and shift songs into a more natural key.",
+  },
+] as const;
 
 const haptic = (type: "light" | "success" = "light") => {
   if (Platform.OS === "web") return;
@@ -35,6 +54,14 @@ const haptic = (type: "light" | "success" = "light") => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
   }
 };
+
+function describeRange(midi: number) {
+  if (midi <= 48) return "Lower";
+  if (midi <= 55) return "Low-mid";
+  if (midi <= 62) return "Mid";
+  if (midi <= 69) return "Upper-mid";
+  return "Higher";
+}
 
 export default function ScaleScreen() {
   const colors = useColors();
@@ -49,10 +76,10 @@ export default function ScaleScreen() {
     avgMidi: number;
     suggested: number;
   } | null>(null);
+  const [analysisMessage, setAnalysisMessage] = useState<string | null>(null);
 
   const pulse = useRef(new Animated.Value(0)).current;
 
-  // Pulse animation while listening
   useEffect(() => {
     if (listening) {
       const loop = Animated.loop(
@@ -78,14 +105,12 @@ export default function ScaleScreen() {
     return undefined;
   }, [listening, pulse]);
 
-  // Collect samples while listening
   useEffect(() => {
     if (!listening || !pitch.frequency) return;
     const midi = 12 * Math.log2(pitch.frequency / 440) + 69;
     if (Number.isFinite(midi)) samplesRef.current.push(midi);
   }, [pitch, listening]);
 
-  // Track elapsed time and auto-stop
   useEffect(() => {
     if (!listening) return;
     startTimeRef.current = Date.now();
@@ -101,23 +126,30 @@ export default function ScaleScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listening]);
 
-  const finish = () => {
+  const finish = async () => {
     const samples = samplesRef.current;
-    stop();
-    if (samples.length < 5) {
+    await stop();
+    if (samples.length < MIN_SAMPLE_COUNT) {
       setResult(null);
+      setAnalysisMessage(
+        "We couldn't lock onto a steady note. Try again with a longer hum in a quiet room.",
+      );
       return;
     }
-    // Trim outliers — sort and take middle 60%
     const sorted = [...samples].sort((a, b) => a - b);
-    const lo = Math.floor(sorted.length * 0.2);
-    const hi = Math.ceil(sorted.length * 0.8);
-    const trimmed = sorted.slice(lo, hi);
+    const trimmed =
+      sorted.length < 5
+        ? sorted
+        : sorted.slice(
+            Math.floor(sorted.length * 0.2),
+            Math.ceil(sorted.length * 0.8),
+          );
     const avg = trimmed.reduce((a, b) => a + b, 0) / trimmed.length;
     const avgMidi = Math.round(avg);
     const delta = avgMidi - REFERENCE_MIDI;
     const suggested = Math.max(-6, Math.min(6, delta));
     setResult({ avgMidi, suggested });
+    setAnalysisMessage(null);
     haptic("success");
   };
 
@@ -125,6 +157,7 @@ export default function ScaleScreen() {
     haptic();
     samplesRef.current = [];
     setResult(null);
+    setAnalysisMessage(null);
     setElapsed(0);
     await start();
   };
@@ -140,21 +173,27 @@ export default function ScaleScreen() {
 
   const liveNoteName = pitch.frequency
     ? midiToNoteName(frequencyToMidi(pitch.frequency))
-    : "—";
+    : "-";
+  const liveMidi = pitch.frequency ? frequencyToMidi(pitch.frequency) : null;
+  const liveCents =
+    pitch.frequency && liveMidi != null
+      ? Math.round(centsOff(pitch.frequency, liveMidi))
+      : null;
 
   const webTopInset = Platform.OS === "web" ? 67 : 0;
   const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
   const progress = Math.min(1, elapsed / SAMPLE_LIMIT);
+  const remainingSeconds = Math.max(0, Math.ceil((SAMPLE_LIMIT - elapsed) / 1000));
 
   const suggestionText =
     result == null
       ? null
       : result.suggested === 0
-      ? "You're right at the reference pitch — no transpose needed."
-      : result.suggested > 0
-      ? `Transpose up ${result.suggested} semitone${result.suggested === 1 ? "" : "s"} to match your voice.`
-      : `Transpose down ${Math.abs(result.suggested)} semitone${result.suggested === -1 ? "" : "s"} to match your voice.`;
+        ? "You're already close to the reference pitch, so no transpose is needed."
+        : result.suggested > 0
+          ? `Transpose up ${result.suggested} semitone${result.suggested === 1 ? "" : "s"} to match your voice.`
+          : `Transpose down ${Math.abs(result.suggested)} semitone${result.suggested === -1 ? "" : "s"} to match your voice.`;
 
   const recommendedHeadline =
     result == null
@@ -162,6 +201,16 @@ export default function ScaleScreen() {
       : `Recommended Transpose: ${
           result.suggested > 0 ? `+${result.suggested}` : `${result.suggested}`
         }`;
+
+  const detectedRange = result ? describeRange(result.avgMidi) : null;
+  const pitchQuality =
+    pitch.clarity > 0.95
+      ? "Very stable"
+      : pitch.clarity > 0.9
+        ? "Stable"
+        : pitch.clarity > 0.82
+          ? "Reading"
+          : "Listening";
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -202,7 +251,43 @@ export default function ScaleScreen() {
           gap: 20,
         }}
       >
-        {/* Mic visualization */}
+        <View
+          style={[
+            styles.heroCard,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderRadius: colors.radius + 8,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.heroBadge,
+              { backgroundColor: colors.accent },
+            ]}
+          >
+            <Feather name="radio" size={14} color={colors.accentForeground} />
+            <Text
+              style={[
+                styles.heroBadgeText,
+                { color: colors.accentForeground },
+              ]}
+            >
+              Vocal Range Finder
+            </Text>
+          </View>
+          <Text style={[styles.heroTitle, { color: colors.foreground }]}>
+            Find the key that fits your voice
+          </Text>
+          <Text
+            style={[styles.heroCopy, { color: colors.mutedForeground }]}
+          >
+            Sing one natural note and FretMaster will estimate the transpose
+            direction that makes guitar chords sit better in your range.
+          </Text>
+        </View>
+
         <View
           style={[
             styles.bigCard,
@@ -258,36 +343,61 @@ export default function ScaleScreen() {
 
           <Text style={[styles.liveLabel, { color: colors.mutedForeground }]}>
             {listening
-              ? "Listening…"
+              ? "Listening..."
               : result
-              ? "Result"
-              : "Hold a note for a few seconds"}
+                ? "Result"
+                : "Hold a note for a few seconds"}
           </Text>
           <Text style={[styles.liveNote, { color: colors.foreground }]}>
-            {listening ? liveNoteName : result ? midiToNoteName(result.avgMidi) : "—"}
+            {listening ? liveNoteName : result ? midiToNoteName(result.avgMidi) : "-"}
           </Text>
-
-          {listening && (
-            <View
+          <Text
+            style={[styles.liveMeta, { color: colors.mutedForeground }]}
+          >
+            {listening
+              ? `${pitchQuality}${liveCents == null ? "" : ` | ${liveCents > 0 ? "+" : ""}${liveCents} cents`}`
+              : result
+                ? `${detectedRange} voice center`
+                : "Best results come from a steady, comfortable pitch"}
+          </Text>
+          {!listening && analysisMessage && !result && (
+            <Text
               style={[
-                styles.progressTrack,
-                { backgroundColor: colors.border },
+                styles.analysisMessage,
+                { color: colors.mutedForeground },
               ]}
             >
+              {analysisMessage}
+            </Text>
+          )}
+
+          {listening && (
+            <>
               <View
                 style={[
-                  styles.progressFill,
-                  {
-                    backgroundColor: colors.primary,
-                    width: `${progress * 100}%`,
-                  },
+                  styles.progressTrack,
+                  { backgroundColor: colors.border },
                 ]}
-              />
-            </View>
+              >
+                <View
+                  style={[
+                    styles.progressFill,
+                    {
+                      backgroundColor: colors.primary,
+                      width: `${progress * 100}%`,
+                    },
+                  ]}
+                />
+              </View>
+              <Text
+                style={[styles.progressLabel, { color: colors.mutedForeground }]}
+              >
+                {remainingSeconds}s remaining
+              </Text>
+            </>
           )}
         </View>
 
-        {/* Controls */}
         {!listening && (
           <Pressable
             onPress={begin}
@@ -308,7 +418,7 @@ export default function ScaleScreen() {
                 { color: colors.primaryForeground },
               ]}
             >
-              Start singing
+              Start voice scan
             </Text>
           </Pressable>
         )}
@@ -335,12 +445,11 @@ export default function ScaleScreen() {
                 { color: colors.destructiveForeground },
               ]}
             >
-              Stop & analyze
+              Stop and analyze
             </Text>
           </Pressable>
         )}
 
-        {/* Result card */}
         {result && !listening && (
           <View
             style={[
@@ -379,6 +488,60 @@ export default function ScaleScreen() {
             >
               {suggestionText}
             </Text>
+            <View style={styles.resultStats}>
+              <View
+                style={[
+                  styles.resultStat,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.resultStatLabel,
+                    { color: colors.mutedForeground },
+                  ]}
+                >
+                  Detected note
+                </Text>
+                <Text
+                  style={[
+                    styles.resultStatValue,
+                    { color: colors.foreground },
+                  ]}
+                >
+                  {midiToNoteName(result.avgMidi)}
+                </Text>
+              </View>
+              <View
+                style={[
+                  styles.resultStat,
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.border,
+                  },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.resultStatLabel,
+                    { color: colors.mutedForeground },
+                  ]}
+                >
+                  Voice center
+                </Text>
+                <Text
+                  style={[
+                    styles.resultStatValue,
+                    { color: colors.foreground },
+                  ]}
+                >
+                  {detectedRange}
+                </Text>
+              </View>
+            </View>
             <Pressable
               onPress={openInStudio}
               style={({ pressed }) => [
@@ -403,7 +566,49 @@ export default function ScaleScreen() {
           </View>
         )}
 
-        {/* How it works */}
+        <View
+          style={[
+            styles.stepsCard,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderRadius: colors.radius,
+            },
+          ]}
+        >
+          <Text style={[styles.sectionTitle, { color: colors.foreground }]}>
+            How it works
+          </Text>
+          {GUIDE_STEPS.map((step, index) => (
+            <View key={step.title} style={styles.stepRow}>
+              <View
+                style={[
+                  styles.stepIcon,
+                  { backgroundColor: colors.secondary },
+                ]}
+              >
+                <Feather
+                  name={step.icon}
+                  size={16}
+                  color={colors.secondaryForeground}
+                />
+              </View>
+              <View style={styles.stepBody}>
+                <Text
+                  style={[styles.stepTitle, { color: colors.foreground }]}
+                >
+                  {index + 1}. {step.title}
+                </Text>
+                <Text
+                  style={[styles.stepCopy, { color: colors.mutedForeground }]}
+                >
+                  {step.copy}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </View>
+
         <View
           style={[
             styles.hintCard,
@@ -419,8 +624,9 @@ export default function ScaleScreen() {
             <Text
               style={[styles.hintText, { color: colors.mutedForeground }]}
             >
-              Sing or hum a comfortable note. We'll detect your average pitch
-              and suggest how to transpose songs to match your voice.
+              This tool estimates a practical transpose starting point, not a
+              full vocal classification. Test the suggestion in Chord Studio and
+              adjust by ear if needed.
             </Text>
           </View>
         </View>
@@ -444,8 +650,8 @@ export default function ScaleScreen() {
             <Text
               style={[styles.warnText, { color: colors.accentForeground }]}
             >
-              Live pitch detection is temporarily disabled on native Expo builds
-              so this screen stays stable.
+              Live pitch detection is not available in this build. Use a build
+              with native audio sampling support to test voice scanning.
             </Text>
           </View>
         )}
@@ -489,6 +695,34 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  heroCard: {
+    padding: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 10,
+  },
+  heroBadge: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 999,
+  },
+  heroBadgeText: {
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  heroTitle: {
+    fontSize: 28,
+    fontWeight: "800",
+    lineHeight: 32,
+    letterSpacing: -0.8,
+  },
+  heroCopy: {
+    fontSize: 14,
+    lineHeight: 21,
+  },
   bigCard: {
     padding: 28,
     alignItems: "center",
@@ -526,7 +760,19 @@ const styles = StyleSheet.create({
     letterSpacing: -1.5,
     lineHeight: 72,
     marginTop: 4,
+    marginBottom: 4,
+  },
+  liveMeta: {
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "center",
     marginBottom: 12,
+  },
+  analysisMessage: {
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: "center",
+    marginTop: 4,
   },
   progressTrack: {
     width: "100%",
@@ -536,6 +782,11 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   progressFill: { height: "100%" },
+  progressLabel: {
+    marginTop: 10,
+    fontSize: 12,
+    fontWeight: "600",
+  },
   actionBtn: {
     height: 56,
     flexDirection: "row",
@@ -570,6 +821,29 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     paddingHorizontal: 12,
   },
+  resultStats: {
+    width: "100%",
+    flexDirection: "row",
+    gap: 10,
+    marginBottom: 16,
+  },
+  resultStat: {
+    flex: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 14,
+    padding: 12,
+  },
+  resultStatLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
+  },
+  resultStatValue: {
+    marginTop: 6,
+    fontSize: 17,
+    fontWeight: "800",
+  },
   openStudioBtn: {
     flexDirection: "row",
     alignItems: "center",
@@ -580,6 +854,40 @@ const styles = StyleSheet.create({
     alignSelf: "stretch",
   },
   openStudioText: { fontSize: 14, fontWeight: "700" },
+  stepsCard: {
+    padding: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 14,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+  },
+  stepRow: {
+    flexDirection: "row",
+    gap: 12,
+    alignItems: "flex-start",
+  },
+  stepIcon: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepBody: {
+    flex: 1,
+    gap: 4,
+  },
+  stepTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    lineHeight: 18,
+  },
+  stepCopy: {
+    fontSize: 13,
+    lineHeight: 18,
+  },
   hintCard: {
     padding: 14,
     borderWidth: StyleSheet.hairlineWidth,
