@@ -1,4 +1,4 @@
-import { File } from "expo-file-system";
+import { File, Paths } from "expo-file-system";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
 import { PitchDetector } from "pitchy";
@@ -108,8 +108,11 @@ const NATIVE_HOP_SIZE = 512;
 const ASSUMED_SAMPLE_RATE = 44100;
 const AUDIO_SAMPLE_UPDATE = "audioSampleUpdate";
 const PITCH_SMOOTHING_WINDOW = 5;
+const NATIVE_PREVIEW_SAMPLE_RATE = 24000;
 
 let nativeAudioApiCache: NativeAudioApi | null | undefined;
+let nativePreviewPlayer: NativeAudioPlayer | null = null;
+let nativePreviewFile: File | null = null;
 
 export function frequencyToMidi(freq: number): number {
   return Math.round(12 * Math.log2(freq / 440) + 69);
@@ -243,6 +246,117 @@ async function deleteIfPresent(uri: string | null) {
   try {
     const file = new File(uri);
     if (file.exists) file.delete();
+  } catch {}
+}
+
+function writeWavFile(
+  samples: Int16Array<ArrayBuffer>,
+  sampleRate: number,
+  file: File,
+) {
+  const dataSize = samples.length * 2;
+  const bytes = new Uint8Array(44 + dataSize);
+  const view = new DataView(bytes.buffer);
+
+  const writeString = (offset: number, text: string) => {
+    for (let i = 0; i < text.length; i += 1) {
+      view.setUint8(offset + i, text.charCodeAt(i));
+    }
+  };
+
+  writeString(0, "RIFF");
+  view.setUint32(4, 36 + dataSize, true);
+  writeString(8, "WAVE");
+  writeString(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeString(36, "data");
+  view.setUint32(40, dataSize, true);
+
+  for (let i = 0; i < samples.length; i += 1) {
+    view.setInt16(44 + i * 2, samples[i]!, true);
+  }
+
+  if (file.exists) file.delete();
+  file.create({ intermediates: true, overwrite: true });
+  file.write(bytes);
+}
+
+function synthesizeStrummedChord(freqs: number[], duration: number) {
+  const totalSamples = Math.max(
+    1,
+    Math.floor(NATIVE_PREVIEW_SAMPLE_RATE * (duration + 0.35)),
+  );
+  const out = new Float32Array(totalSamples);
+  const attack = Math.floor(NATIVE_PREVIEW_SAMPLE_RATE * 0.015);
+
+  freqs.forEach((freq, index) => {
+    if (!Number.isFinite(freq) || freq <= 0) return;
+    const startOffset = Math.floor(NATIVE_PREVIEW_SAMPLE_RATE * index * 0.045);
+    for (let i = startOffset; i < totalSamples; i += 1) {
+      const local = i - startOffset;
+      const t = local / NATIVE_PREVIEW_SAMPLE_RATE;
+      const envelope =
+        local < attack
+          ? local / attack
+          : Math.exp(-3.8 * t) * Math.max(0, 1 - t / (duration + 0.1));
+      if (envelope <= 0.0005) continue;
+      const fundamental = Math.sin(2 * Math.PI * freq * t);
+      const harmonic2 = 0.28 * Math.sin(2 * Math.PI * freq * 2 * t);
+      const harmonic3 = 0.14 * Math.sin(2 * Math.PI * freq * 3 * t);
+      out[i] += (fundamental + harmonic2 + harmonic3) * envelope * 0.18;
+    }
+  });
+
+  const pcm = new Int16Array(totalSamples);
+  for (let i = 0; i < totalSamples; i += 1) {
+    const sample = Math.max(-1, Math.min(1, out[i] ?? 0));
+    pcm[i] = sample * 32767;
+  }
+  return pcm;
+}
+
+async function playNativeFrequencies(freqs: number[], duration: number) {
+  const nativeAudio = getNativeAudioApi();
+  if (!nativeAudio || freqs.length === 0) return;
+
+  try {
+    await nativeAudio.setAudioModeAsync({
+      allowsRecording: false,
+      allowsBackgroundRecording: false,
+      interruptionMode: "mixWithOthers",
+      interruptionModeAndroid: "duckOthers",
+      playsInSilentMode: true,
+      shouldPlayInBackground: false,
+      shouldRouteThroughEarpiece: false,
+    });
+
+    const file =
+      nativePreviewFile ??
+      new File(Paths.cache, "fretmaster-chord-preview.wav");
+    nativePreviewFile = file;
+    writeWavFile(synthesizeStrummedChord(freqs, duration), NATIVE_PREVIEW_SAMPLE_RATE, file);
+
+    const player =
+      nativePreviewPlayer ??
+      nativeAudio.createAudioPlayer(null, {
+        updateInterval: 100,
+        keepAudioSessionActive: false,
+      });
+    nativePreviewPlayer = player;
+    player.pause();
+    player.replace({ uri: file.uri });
+    player.volume = 0.85;
+
+    const loaded = await waitForPlayerToLoad(player, 1200);
+    if (!loaded) return;
+    await player.seekTo(0);
+    player.play();
   } catch {}
 }
 
@@ -598,7 +712,10 @@ export const useMicPitch =
   Platform.OS === "web" ? useWebMicPitch : useNativeMicPitch;
 
 export function playFrequencies(freqs: number[], duration = 1.6) {
-  if (Platform.OS !== "web") return;
+  if (Platform.OS !== "web") {
+    void playNativeFrequencies(freqs, duration);
+    return;
+  }
   const ctx = createAudioContext();
   if (!ctx) return;
   const now = ctx.currentTime;

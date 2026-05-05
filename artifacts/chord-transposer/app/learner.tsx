@@ -39,7 +39,6 @@ export default function LearnerScreen() {
   const [filter, setFilter] = useState<CategoryFilter>("all");
   const [practiceIndex, setPracticeIndex] = useState(0);
   const [lastPlayed, setLastPlayed] = useState<string | null>(null);
-  const [visibleCount, setVisibleCount] = useState(20);
 
   const filteredChords = useMemo(
     () =>
@@ -49,45 +48,39 @@ export default function LearnerScreen() {
     [filter],
   );
 
-  const visibleChords = useMemo(
-    () => filteredChords.slice(0, visibleCount),
-    [filteredChords, visibleCount],
-  );
-
-  const hasMoreChords = visibleCount < filteredChords.length;
-
-  const playChord = (name: string, freqs: number[]) => {
-    haptic();
-    setLastPlayed(name);
-    playFrequencies(freqs);
-    setTimeout(() => setLastPlayed((c) => (c === name ? null : c)), 1200);
-  };
-
-  const webTopInset = Platform.OS === "web" ? 67 : 0;
-  const webBottomInset = Platform.OS === "web" ? 34 : 0;
-
   useEffect(() => {
     setPracticeIndex(0);
   }, [filter]);
 
   const safeIndex =
-    visibleChords.length === 0
+    filteredChords.length === 0
       ? 0
-      : Math.min(practiceIndex, visibleChords.length - 1);
-  const practiceChord = visibleChords[safeIndex];
+      : Math.min(practiceIndex, filteredChords.length - 1);
+  const practiceChord = filteredChords[safeIndex];
+
+  const playChord = (name: string, freqs: number[]) => {
+    haptic();
+    setLastPlayed(name);
+    playFrequencies(freqs);
+    setTimeout(() => setLastPlayed((current) => (current === name ? null : current)), 1200);
+  };
 
   const next = () => {
-    if (visibleChords.length === 0) return;
+    if (filteredChords.length === 0) return;
     haptic();
-    setPracticeIndex((i) => (i + 1) % visibleChords.length);
+    setPracticeIndex((i) => (i + 1) % filteredChords.length);
   };
+
   const prev = () => {
-    if (visibleChords.length === 0) return;
+    if (filteredChords.length === 0) return;
     haptic();
-    setPracticeIndex(
-      (i) => (i - 1 + visibleChords.length) % visibleChords.length,
-    );
+    setPracticeIndex((i) => (i - 1 + filteredChords.length) % filteredChords.length);
   };
+
+  const activeCategoryMeta = CATEGORY_META.find((item) => item.value === filter);
+
+  const webTopInset = Platform.OS === "web" ? 67 : 0;
+  const webBottomInset = Platform.OS === "web" ? 34 : 0;
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -123,11 +116,81 @@ export default function LearnerScreen() {
 
       <ScrollView
         contentContainerStyle={{
-          padding: 16,
+          padding: 18,
           paddingBottom: Math.max(insets.bottom, webBottomInset) + 24,
-          gap: 16,
+          gap: 18,
         }}
       >
+        <View
+          style={[
+            styles.heroCard,
+            {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              borderRadius: colors.radius + 8,
+            },
+          ]}
+        >
+          <View style={styles.heroTopRow}>
+            <Text style={[styles.heroEyebrow, { color: colors.mutedForeground }]}>
+              FretMaster Library
+            </Text>
+            <View
+              style={[
+                styles.heroBadge,
+                { backgroundColor: colors.accent },
+              ]}
+            >
+              <Text style={[styles.heroBadgeText, { color: colors.accentForeground }]}>
+                {filter === "all" ? "All" : activeCategoryMeta?.label}
+              </Text>
+            </View>
+          </View>
+
+          <Text style={[styles.heroTitle, { color: colors.foreground }]}>
+            Build cleaner shapes, faster changes, better memory.
+          </Text>
+          <Text style={[styles.heroCopy, { color: colors.mutedForeground }]}>
+            Tap any chord to hear it. Switch to practice mode when you want one
+            shape at a time.
+          </Text>
+
+          <View style={styles.heroStats}>
+            <View
+              style={[
+                styles.heroStat,
+                {
+                  backgroundColor: colors.secondary,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <Text style={[styles.heroStatLabel, { color: colors.mutedForeground }]}>
+                Chords
+              </Text>
+              <Text style={[styles.heroStatValue, { color: colors.foreground }]}>
+                {filteredChords.length}
+              </Text>
+            </View>
+            <View
+              style={[
+                styles.heroStat,
+                {
+                  backgroundColor: colors.secondary,
+                  borderColor: colors.border,
+                },
+              ]}
+            >
+              <Text style={[styles.heroStatLabel, { color: colors.mutedForeground }]}>
+                Mode
+              </Text>
+              <Text style={[styles.heroStatValue, { color: colors.foreground }]}>
+                {mode === "browse" ? "Browse" : "Practice"}
+              </Text>
+            </View>
+          </View>
+        </View>
+
         <View
           style={[
             styles.segment,
@@ -136,7 +199,7 @@ export default function LearnerScreen() {
         >
           {(
             [
-              { v: "browse", label: "All chords" },
+              { v: "browse", label: "Browse" },
               { v: "practice", label: "Practice" },
             ] as const
           ).map((opt) => {
@@ -180,22 +243,24 @@ export default function LearnerScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.chipRow}
         >
-          {CATEGORY_META.map((c) => {
-            const active = filter === c.value;
-            const palette = colors.scheme === "dark" ? c.dark : c.light;
+          {CATEGORY_META.map((category) => {
+            const active = filter === category.value;
+            const palette =
+              colors.scheme === "dark" ? category.dark : category.light;
+
             return (
               <Pressable
-                key={c.value}
+                key={category.value}
                 onPress={() => {
                   haptic();
-                  setFilter(c.value);
+                  setFilter(category.value);
                 }}
                 style={({ pressed }) => [
                   styles.chip,
                   {
                     backgroundColor: active ? palette.fg : palette.bg,
-                    borderRadius: 999,
-                    opacity: pressed ? 0.8 : 1,
+                    borderColor: active ? palette.fg : "transparent",
+                    opacity: pressed ? 0.82 : 1,
                   },
                 ]}
               >
@@ -208,7 +273,7 @@ export default function LearnerScreen() {
                     },
                   ]}
                 >
-                  {c.label}
+                  {category.label}
                 </Text>
               </Pressable>
             );
@@ -217,9 +282,12 @@ export default function LearnerScreen() {
 
         {mode === "browse" ? (
           <View style={styles.grid}>
-            {visibleChords.map((chord) => {
+            {filteredChords.map((chord) => {
               const freqs = chordFrequencies(chord);
               const isPlaying = lastPlayed === chord.name;
+              const meta = CATEGORY_META.find((m) => m.value === chord.category);
+              const palette = colors.scheme === "dark" ? meta?.dark : meta?.light;
+
               return (
                 <Pressable
                   key={chord.name}
@@ -229,63 +297,60 @@ export default function LearnerScreen() {
                     {
                       backgroundColor: colors.card,
                       borderColor: isPlaying ? colors.primary : colors.border,
-                      borderRadius: colors.radius + 2,
-                      transform: [{ scale: pressed ? 0.97 : 1 }],
+                      borderRadius: colors.radius + 4,
+                      transform: [{ scale: pressed ? 0.975 : 1 }],
                     },
                   ]}
                 >
-                  <View style={styles.cardHeaderRow}>
-                    <Text
-                      style={[styles.chordName, { color: colors.foreground }]}
-                      numberOfLines={1}
-                    >
-                      {chord.name}
-                    </Text>
-                    {(() => {
-                      const meta = CATEGORY_META.find(
-                        (m) => m.value === chord.category,
-                      );
-                      const palette =
-                        colors.scheme === "dark" ? meta?.dark : meta?.light;
-                      return (
-                        <View
+                  <View style={styles.cardTopRow}>
+                    <View>
+                      <Text style={[styles.chordName, { color: colors.foreground }]}>
+                        {chord.name}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.cardSubtle,
+                          { color: colors.mutedForeground },
+                        ]}
+                      >
+                        Tap to hear
+                      </Text>
+                    </View>
+                    {meta && (
+                      <View
+                        style={[
+                          styles.categoryPill,
+                          { backgroundColor: palette?.bg ?? colors.secondary },
+                        ]}
+                      >
+                        <Text
                           style={[
-                            styles.categoryDot,
-                            { backgroundColor: palette?.bg ?? colors.muted },
+                            styles.categoryPillText,
+                            { color: palette?.fg ?? colors.mutedForeground },
                           ]}
                         >
-                          <Text
-                            style={[
-                              styles.categoryText,
-                              {
-                                color:
-                                  palette?.fg ?? colors.mutedForeground,
-                              },
-                            ]}
-                          >
-                            {meta?.badgeLabel ?? chord.category}
-                          </Text>
-                        </View>
-                      );
-                    })()}
+                          {meta.badgeLabel}
+                        </Text>
+                      </View>
+                    )}
                   </View>
-                  <ChordDiagram shape={chord} width={120} height={140} />
+
+                  <View style={styles.diagramWrap}>
+                    <ChordDiagram shape={chord} width={124} height={144} />
+                  </View>
+
                   <Text
-                    style={[
-                      styles.cardDesc,
-                      { color: colors.mutedForeground },
-                    ]}
-                    numberOfLines={2}
+                    style={[styles.cardDesc, { color: colors.mutedForeground }]}
+                    numberOfLines={3}
                   >
                     {chord.description}
                   </Text>
+
                   <View
                     style={[
-                      styles.playPill,
+                      styles.playTag,
                       {
-                        backgroundColor: isPlaying
-                          ? colors.primary
-                          : colors.accent,
+                        backgroundColor: isPlaying ? colors.primary : colors.accent,
                       },
                     ]}
                   >
@@ -300,7 +365,7 @@ export default function LearnerScreen() {
                     />
                     <Text
                       style={[
-                        styles.playPillText,
+                        styles.playTagText,
                         {
                           color: isPlaying
                             ? colors.primaryForeground
@@ -308,36 +373,19 @@ export default function LearnerScreen() {
                         },
                       ]}
                     >
-                      {isPlaying ? "Playing" : "Play"}
+                      {isPlaying ? "Playing" : "Preview"}
                     </Text>
                   </View>
                 </Pressable>
               );
             })}
-            {visibleChords.length === 0 && (
+
+            {filteredChords.length === 0 && (
               <View style={styles.emptyState}>
-                <Text
-                  style={[
-                    styles.emptyText,
-                    { color: colors.mutedForeground },
-                  ]}
-                >
+                <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
                   No chords in this category yet.
                 </Text>
               </View>
-            )}
-            {hasMoreChords && mode === "browse" && (
-              <Pressable
-                onPress={() => setVisibleCount((c) => c + 20)}
-                style={[
-                  styles.loadMoreBtn,
-                  { backgroundColor: colors.card, borderColor: colors.border },
-                ]}
-              >
-                <Text style={[styles.loadMoreText, { color: colors.primary }]}>
-                  Load More Chords ({filteredChords.length - visibleCount} remaining)
-                </Text>
-              </Pressable>
             )}
           </View>
         ) : !practiceChord ? (
@@ -347,16 +395,11 @@ export default function LearnerScreen() {
               {
                 backgroundColor: colors.card,
                 borderColor: colors.border,
-                borderRadius: colors.radius + 4,
+                borderRadius: colors.radius + 8,
               },
             ]}
           >
-            <Text
-              style={[
-                styles.practiceDesc,
-                { color: colors.mutedForeground },
-              ]}
-            >
+            <Text style={[styles.practiceDesc, { color: colors.mutedForeground }]}>
               No chords in this category yet.
             </Text>
           </View>
@@ -367,60 +410,63 @@ export default function LearnerScreen() {
               {
                 backgroundColor: colors.card,
                 borderColor: colors.border,
-                borderRadius: colors.radius + 4,
+                borderRadius: colors.radius + 8,
               },
             ]}
           >
-            {(() => {
-              const meta = CATEGORY_META.find(
-                (m) => m.value === practiceChord.category,
-              );
-              const palette =
-                colors.scheme === "dark" ? meta?.dark : meta?.light;
-              return (
-                <View style={styles.practiceTopRow}>
+            <View style={styles.practiceTopRow}>
+              <Text style={[styles.practiceIndex, { color: colors.mutedForeground }]}>
+                {safeIndex + 1} / {filteredChords.length}
+              </Text>
+              {activeCategoryMeta && filter !== "all" && (
+                <View
+                  style={[
+                    styles.categoryPill,
+                    {
+                      backgroundColor:
+                        colors.scheme === "dark"
+                          ? activeCategoryMeta.dark.bg
+                          : activeCategoryMeta.light.bg,
+                    },
+                  ]}
+                >
                   <Text
                     style={[
-                      styles.practiceLabel,
-                      { color: colors.mutedForeground },
+                      styles.categoryPillText,
+                      {
+                        color:
+                          colors.scheme === "dark"
+                            ? activeCategoryMeta.dark.fg
+                            : activeCategoryMeta.light.fg,
+                      },
                     ]}
                   >
-                    {safeIndex + 1} / {visibleChords.length}
+                    {activeCategoryMeta.badgeLabel}
                   </Text>
-                  {meta && (
-                    <View
-                      style={[
-                        styles.categoryDot,
-                        { backgroundColor: palette?.bg ?? colors.muted },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.categoryText,
-                          { color: palette?.fg ?? colors.mutedForeground },
-                        ]}
-                      >
-                        {meta.badgeLabel}
-                      </Text>
-                    </View>
-                  )}
                 </View>
-              );
-            })()}
-            <Text
-              style={[styles.practiceChordName, { color: colors.foreground }]}
-            >
+              )}
+            </View>
+
+            <Text style={[styles.practiceChordName, { color: colors.foreground }]}>
               {practiceChord.name}
             </Text>
-            <ChordDiagram shape={practiceChord} width={200} height={230} />
-            <Text
+
+            <View
               style={[
-                styles.practiceDesc,
-                { color: colors.mutedForeground },
+                styles.practiceDiagramShell,
+                {
+                  backgroundColor: colors.secondary,
+                  borderColor: colors.border,
+                },
               ]}
             >
+              <ChordDiagram shape={practiceChord} width={214} height={238} />
+            </View>
+
+            <Text style={[styles.practiceDesc, { color: colors.mutedForeground }]}>
               {practiceChord.description}
             </Text>
+
             <Pressable
               onPress={() =>
                 playChord(practiceChord.name, chordFrequencies(practiceChord))
@@ -430,20 +476,21 @@ export default function LearnerScreen() {
                 {
                   backgroundColor: colors.primary,
                   borderRadius: colors.radius,
-                  opacity: pressed ? 0.85 : 1,
+                  opacity: pressed ? 0.84 : 1,
                 },
               ]}
             >
-              <Feather name="play" size={20} color={colors.primaryForeground} />
+              <Feather name="play" size={18} color={colors.primaryForeground} />
               <Text
                 style={[
                   styles.bigPlayText,
                   { color: colors.primaryForeground },
                 ]}
               >
-                Hear this chord
+                Hear chord
               </Text>
             </Pressable>
+
             <View style={styles.practiceNav}>
               <Pressable
                 onPress={prev}
@@ -452,20 +499,17 @@ export default function LearnerScreen() {
                   {
                     backgroundColor: colors.secondary,
                     borderRadius: colors.radius,
-                    opacity: pressed ? 0.7 : 1,
+                    opacity: pressed ? 0.74 : 1,
                   },
                 ]}
               >
                 <Feather
                   name="chevron-left"
-                  size={20}
+                  size={18}
                   color={colors.secondaryForeground}
                 />
                 <Text
-                  style={[
-                    styles.navText,
-                    { color: colors.secondaryForeground },
-                  ]}
+                  style={[styles.navText, { color: colors.secondaryForeground }]}
                 >
                   Prev
                 </Text>
@@ -477,45 +521,22 @@ export default function LearnerScreen() {
                   {
                     backgroundColor: colors.secondary,
                     borderRadius: colors.radius,
-                    opacity: pressed ? 0.7 : 1,
+                    opacity: pressed ? 0.74 : 1,
                   },
                 ]}
               >
                 <Text
-                  style={[
-                    styles.navText,
-                    { color: colors.secondaryForeground },
-                  ]}
+                  style={[styles.navText, { color: colors.secondaryForeground }]}
                 >
                   Next
                 </Text>
                 <Feather
                   name="chevron-right"
-                  size={20}
+                  size={18}
                   color={colors.secondaryForeground}
                 />
               </Pressable>
             </View>
-          </View>
-        )}
-
-        {Platform.OS !== "web" && (
-          <View
-            style={[
-              styles.warnCard,
-              {
-                backgroundColor: colors.accent,
-                borderColor: colors.border,
-                borderRadius: colors.radius,
-              },
-            ]}
-          >
-            <Feather name="info" size={16} color={colors.accentForeground} />
-            <Text
-              style={[styles.warnText, { color: colors.accentForeground }]}
-            >
-              Chord playback works in the web preview.
-            </Text>
           </View>
         )}
       </ScrollView>
@@ -544,10 +565,68 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  heroCard: {
+    padding: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+    gap: 12,
+  },
+  heroTopRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  heroEyebrow: {
+    fontSize: 12,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 1,
+  },
+  heroBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  heroBadgeText: {
+    fontSize: 11,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
+  },
+  heroTitle: {
+    fontSize: 28,
+    lineHeight: 32,
+    fontWeight: "800",
+    letterSpacing: -0.8,
+  },
+  heroCopy: {
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  heroStats: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  heroStat: {
+    flex: 1,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 16,
+    padding: 12,
+  },
+  heroStatLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.8,
+  },
+  heroStatValue: {
+    marginTop: 6,
+    fontSize: 17,
+    fontWeight: "800",
+  },
   segment: { flexDirection: "row", padding: 4, gap: 4 },
   segmentItem: {
     flex: 1,
-    height: 40,
+    height: 42,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -555,14 +634,16 @@ const styles = StyleSheet.create({
   chipRow: {
     flexDirection: "row",
     gap: 8,
-    flexWrap: "wrap",
+    paddingRight: 6,
   },
   chip: {
+    minHeight: 38,
     paddingHorizontal: 14,
     paddingVertical: 8,
-    minHeight: 36,
+    borderRadius: 999,
     alignItems: "center",
     justifyContent: "center",
+    borderWidth: 1,
   },
   chipText: {
     fontSize: 13,
@@ -577,107 +658,119 @@ const styles = StyleSheet.create({
     flexBasis: "48%",
     flexGrow: 1,
     maxWidth: "49%",
-    padding: 12,
+    padding: 14,
     borderWidth: StyleSheet.hairlineWidth,
-    alignItems: "center",
-    gap: 8,
-    shadowColor: "#000",
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 2,
+    gap: 10,
   },
-  cardHeaderRow: {
-    width: "100%",
+  cardTopRow: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "space-between",
+    gap: 8,
   },
   chordName: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: "800",
-    letterSpacing: -0.5,
+    letterSpacing: -0.6,
   },
-  categoryDot: {
+  cardSubtle: {
+    marginTop: 2,
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  categoryPill: {
     paddingHorizontal: 8,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 999,
   },
-  categoryText: {
+  categoryPillText: {
     fontSize: 10,
-    fontWeight: "700",
+    fontWeight: "800",
     letterSpacing: 0.4,
     textTransform: "uppercase",
   },
-  cardDesc: {
-    fontSize: 11,
-    textAlign: "center",
-    lineHeight: 14,
-    minHeight: 28,
+  diagramWrap: {
+    alignItems: "center",
   },
-  playPill: {
+  cardDesc: {
+    fontSize: 12,
+    lineHeight: 17,
+    minHeight: 48,
+  },
+  playTag: {
+    alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 5,
     paddingHorizontal: 10,
-    paddingVertical: 5,
+    paddingVertical: 6,
     borderRadius: 999,
   },
-  playPillText: {
+  playTagText: {
     fontSize: 11,
     fontWeight: "700",
   },
   emptyState: {
     width: "100%",
-    paddingVertical: 32,
+    paddingVertical: 34,
     alignItems: "center",
   },
   emptyText: {
     fontSize: 13,
   },
   practiceCard: {
-    padding: 24,
-    alignItems: "center",
+    padding: 22,
     borderWidth: StyleSheet.hairlineWidth,
+    alignItems: "center",
     gap: 14,
   },
   practiceTopRow: {
+    alignSelf: "stretch",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    alignSelf: "stretch",
   },
-  practiceLabel: {
+  practiceIndex: {
     fontSize: 11,
     fontWeight: "700",
-    letterSpacing: 1,
     textTransform: "uppercase",
+    letterSpacing: 1,
   },
   practiceChordName: {
-    fontSize: 38,
+    fontSize: 40,
     fontWeight: "900",
-    letterSpacing: -0.5,
+    letterSpacing: -0.8,
+  },
+  practiceDiagramShell: {
+    width: "100%",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: 20,
+    paddingVertical: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
   practiceDesc: {
     fontSize: 13,
+    lineHeight: 19,
     textAlign: "center",
-    lineHeight: 18,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
   },
   bigPlay: {
+    height: 52,
+    alignSelf: "stretch",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    height: 52,
-    paddingHorizontal: 24,
-    alignSelf: "stretch",
   },
-  bigPlayText: { fontSize: 15, fontWeight: "700" },
+  bigPlayText: {
+    fontSize: 15,
+    fontWeight: "700",
+  },
   practiceNav: {
+    alignSelf: "stretch",
     flexDirection: "row",
     gap: 10,
-    alignSelf: "stretch",
   },
   navBtn: {
     flex: 1,
@@ -687,23 +780,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 6,
   },
-  navText: { fontSize: 14, fontWeight: "600" },
-  warnCard: {
-    flexDirection: "row",
-    gap: 10,
-    padding: 14,
-    alignItems: "flex-start",
-    borderWidth: StyleSheet.hairlineWidth,
+  navText: {
+    fontSize: 14,
+    fontWeight: "600",
   },
-  warnText: { flex: 1, fontSize: 13, lineHeight: 18 },
-  loadMoreBtn: {
-    marginTop: 16,
-    marginBottom: 24,
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    borderWidth: 1,
-    alignItems: "center",
-  },
-  loadMoreText: { fontSize: 14, fontWeight: "600" },
 });
